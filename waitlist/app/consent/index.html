@@ -399,7 +399,7 @@
   </p>
 
   <p class="footer-note">
-    <a href="/app/">← Back to translator</a> · <a href="/privacy.html">Privacy policy</a>
+    <a href="/app/">← Back to dashboard</a> · <a href="/privacy.html">Privacy policy</a>
   </p>
 </div>
 
@@ -528,7 +528,7 @@ if (existing) {
       <h3>Session with ${escapeHtml(existing.patientInitials)} is already active.</h3>
       <p>Started ${formatDuration(Date.now() - existing.startedAt)} ago · ${existing.translationCount} translations.</p>
       <div class="row">
-        <a href="/app/">Continue session</a>
+        <a href="/app/translator/">Continue session</a>
         <button type="button" id="endExistingBtn">End session</button>
       </div>
     </div>

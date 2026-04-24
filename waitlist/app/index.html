@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kaya — translate</title>
-<meta name="description" content="Real-time German translation for caregivers — medical-context aware.">
+<title>Kaya — dashboard</title>
+<meta name="description" content="Your Kaya home: translate, practice, and manage patient sessions.">
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <meta name="theme-color" content="#EEE9DF">
@@ -12,64 +12,44 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet">
 <style>
-  /* Hide until auth check completes — avoids flash of protected content */
-  body { visibility: hidden; }
   :root {
     --jakarta: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-    --bg-page: #EEE9DF;
-    --bg-card: #FBFAF5;
-    --bg-alt: #F5F0E6;
-    --ink: #2A2A28;
-    --ink-mute: #8E8676;
-    --ink-soft: #5A4E42;
-    --sage: #6E8E63;
-    --sage-deep: #4C6445;
-    --sage-soft: rgba(154,172,146,0.16);
-    --coral: #E89179;
-    --coral-deep: #B8644A;
-    --coral-soft: rgba(232,145,121,0.14);
-    --warn: #A67A3F;
-    --warn-soft: rgba(232,180,120,0.22);
-    --line: rgba(42,42,40,0.08);
-    --line-strong: rgba(42,42,40,0.18);
+    --bg-page: #EEE9DF; --bg-card: #FBFAF5; --bg-alt: #F5F0E6;
+    --ink: #2A2A28; --ink-mute: #8E8676; --ink-soft: #5A4E42;
+    --sage: #6E8E63; --sage-deep: #4C6445; --sage-soft: rgba(154,172,146,0.16);
+    --coral: #E89179; --coral-deep: #B8644A; --coral-soft: rgba(232,145,121,0.14);
+    --warn: #A67A3F; --warn-soft: rgba(232,180,120,0.22);
+    --line: rgba(42,42,40,0.08); --line-strong: rgba(42,42,40,0.18);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { scroll-behavior: smooth; }
+  /* Hide until auth + onboarded + whitelist checks complete */
+  body { visibility: hidden; }
+  body.ready { visibility: visible; }
   body {
     font-family: var(--jakarta);
     background: var(--bg-page);
     color: var(--ink);
-    line-height: 1.5;
+    line-height: 1.55;
     min-height: 100vh;
     padding: 20px 16px 60px;
     -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
   }
-  .container { max-width: 500px; margin: 0 auto; }
-  .topbar {
-    display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 28px;
-  }
-  .brand {
-    display: inline-flex; align-items: center; gap: 10px;
-    font-weight: 800; font-size: 19px; letter-spacing: -0.02em;
-    color: var(--ink); text-decoration: none;
-  }
-  .brand .dot {
-    width: 10px; height: 10px; border-radius: 50%;
-    background: var(--sage);
-    box-shadow: 0 0 0 3px var(--sage-soft);
-  }
-  .pill-tag {
-    font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700;
-    padding: 4px 10px; border-radius: 999px;
-    background: var(--coral-soft); color: var(--coral-deep);
-  }
+  .container { max-width: 720px; margin: 0 auto; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 26px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; color: var(--ink); text-decoration: none; letter-spacing: -0.02em; }
+  .brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--sage); box-shadow: 0 0 0 3px var(--sage-soft); }
+  .pill-tag { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--coral-soft); color: var(--coral-deep); }
+
+  h1 { font-size: clamp(24px, 5vw, 32px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 8px; }
+  h1 em { font-style: italic; font-weight: 500; color: var(--sage-deep); }
+  .lede { font-size: 14.5px; color: var(--ink-soft); margin-bottom: 22px; max-width: 440px; }
+
+  /* Session banner — identical visual language to translator page */
   .session-banner {
     display: flex; align-items: center; gap: 12px;
     padding: 10px 14px;
     border-radius: 12px;
-    margin-bottom: 14px;
+    margin-bottom: 18px;
     font-size: 13px;
   }
   .session-banner--active {
@@ -108,41 +88,82 @@
   .session-banner--inactive .session-banner__cta { background: var(--sage); color: var(--bg-card); }
   .session-banner--inactive .session-banner__cta:hover { background: var(--sage-deep); }
 
-  .mode-nav {
-    display: inline-flex;
+  /* Feature cards grid */
+  .feature-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  @media (min-width: 560px) {
+    .feature-grid { grid-template-columns: 1fr 1fr; gap: 16px; }
+  }
+
+  .feature-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 22px 20px;
+    min-height: 168px;
     background: var(--bg-card);
     border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 4px;
-    margin-bottom: 20px;
-    font-size: 13px;
-    gap: 2px;
-  }
-  .mode-nav a {
-    padding: 8px 14px;
-    color: var(--ink-soft);
-    font-weight: 600;
-    font-size: 13px;
-    letter-spacing: 0.02em;
-    border-radius: 8px;
+    border-radius: 18px;
+    color: var(--ink);
     text-decoration: none;
+    cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s, transform 0.12s;
   }
-  .mode-nav a.active {
-    background: var(--sage);
-    color: var(--bg-card);
+  .feature-card:hover {
+    border-color: var(--sage);
+    box-shadow: 0 8px 24px -14px rgba(42,42,40,0.18);
+  }
+  .feature-card:active { transform: translateY(1px); }
+  .feature-card:focus-visible {
+    outline: 2px solid var(--sage-deep);
+    outline-offset: 3px;
+  }
+  .feature-card__icon {
+    width: 40px; height: 40px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 12px;
+    background: var(--sage-soft);
+    color: var(--sage-deep);
+  }
+  .feature-card__icon svg { width: 22px; height: 22px; }
+  .feature-card__title {
+    font-size: 18px; font-weight: 700; letter-spacing: -0.015em;
+  }
+  .feature-card__sub {
+    font-size: 13.5px; color: var(--ink-soft); line-height: 1.45;
+  }
+  .feature-card__arrow {
+    margin-top: auto;
+    align-self: flex-end;
+    font-size: 18px;
+    color: var(--ink-mute);
+    transition: color 0.15s, transform 0.15s;
+  }
+  .feature-card:hover .feature-card__arrow {
+    color: var(--sage-deep);
+    transform: translateX(2px);
   }
 
-  h1 {
-    font-size: clamp(22px, 4.6vw, 28px);
+  .score-badge {
+    display: inline-flex;
+    align-self: flex-start;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--sage-soft);
+    color: var(--sage-deep);
+    font-size: 11.5px;
     font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.15;
-    margin-bottom: 6px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
   }
-  h1 em { font-style: italic; font-weight: 500; color: var(--sage-deep); }
-  .lede { font-size: 14px; color: var(--ink-soft); margin-bottom: 22px; max-width: 420px; }
+  .score-badge[hidden] { display: none; }
 
-  /* Free-tier minutes meter */
+  /* Free-tier minutes meter — copied verbatim from translator */
   .minutes-meter {
     display: flex; align-items: center; gap: 12px;
     margin-bottom: 18px;
@@ -181,249 +202,30 @@
   .minutes-meter__cta:hover { background: var(--coral-deep); }
   .minutes-meter__cta[hidden] { display: none; }
 
-  .output-lang {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 12px;
-    font-size: 13px;
-  }
-  .output-lang label {
-    color: var(--ink-soft);
-    font-weight: 600;
+  /* Blocker card (waitlist gate) — mirrors signin page */
+  .card { background: var(--bg-card); border: 1px solid var(--line); border-radius: 18px; padding: 26px 22px; }
+  .blocker { text-align: center; padding: 6px 2px 2px; }
+  .blocker h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.015em; margin-bottom: 10px; }
+  .blocker p  { font-size: 14.5px; color: var(--ink-soft); margin-bottom: 22px; line-height: 1.55; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 100%;
+    padding: 13px 18px;
+    font-family: var(--jakarta);
+    font-size: 15px; font-weight: 700;
+    color: var(--bg-card); background: var(--sage-deep);
+    border: none; border-radius: 11px;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.12s;
     letter-spacing: -0.005em;
+    text-decoration: none;
   }
-  .output-lang select {
-    font-family: var(--jakarta);
-    font-size: 13.5px;
-    font-weight: 600;
-    color: var(--ink);
-    background: var(--bg-card);
-    border: 1px solid var(--line-strong);
-    border-radius: 10px;
-    padding: 8px 12px;
-    cursor: pointer;
-    transition: border-color 0.15s;
-  }
-  .output-lang select:focus { outline: none; border-color: var(--sage); }
-  .output-lang .hint {
-    font-size: 12px;
-    color: var(--ink-mute);
-  }
+  .btn:hover { background: var(--ink); }
+  .btn:active { transform: translateY(1px); }
+  .blocker .btn { max-width: 280px; margin: 0 auto; }
 
-  /* Copy button on translation output */
-  .copy-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px 11px;
-    background: var(--bg-page);
-    border: 1px solid var(--line-strong);
-    border-radius: 999px;
-    color: var(--ink-soft);
-    font-family: var(--jakarta);
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 0.15s, border-color 0.15s, color 0.15s;
-  }
-  .copy-btn:hover { border-color: var(--sage); color: var(--sage-deep); }
-  .copy-btn[data-state="copied"] {
-    background: var(--sage-soft);
-    border-color: var(--sage);
-    color: var(--sage-deep);
-  }
-  .copy-btn svg { width: 14px; height: 14px; }
-
-  textarea {
-    width: 100%;
-    min-height: 110px;
-    padding: 14px 16px;
-    background: var(--bg-card);
-    border: 1px solid var(--line-strong);
-    border-radius: 14px;
-    font-family: var(--jakarta);
-    font-size: 16px;
-    line-height: 1.45;
-    resize: vertical;
-    color: var(--ink);
-    transition: border-color 0.15s;
-  }
-  textarea:focus {
-    outline: none;
-    border-color: var(--sage);
-  }
-  textarea::placeholder { color: var(--ink-mute); opacity: 0.65; }
-
-  .hint { margin-top: 8px; font-size: 12px; color: var(--ink-mute); }
-  .hint kbd {
-    font-family: inherit;
-    background: var(--bg-card);
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    padding: 1px 5px;
-    font-size: 11px;
-  }
-
-  .mic-btn {
-    width: 100%;
-    margin-top: 14px;
-    padding: 16px;
-    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-    background: var(--sage);
-    color: var(--bg-card);
-    font-family: var(--jakarta);
-    font-weight: 600;
-    font-size: 15px;
-    letter-spacing: -0.005em;
-    border: none;
-    border-radius: 14px;
-    cursor: pointer;
-    transition: background 0.15s, transform 0.15s, box-shadow 0.3s;
-    position: relative;
-  }
-  .mic-btn:hover { background: var(--sage-deep); transform: translateY(-1px); }
-  .mic-btn:disabled { cursor: wait; opacity: 0.7; transform: none; }
-  .mic-btn svg { width: 20px; height: 20px; }
-  .mic-btn[data-state="recording"] {
-    background: var(--coral-deep);
-    animation: mic-pulse 1.4s ease-out infinite;
-  }
-  @keyframes mic-pulse {
-    0%   { box-shadow: 0 0 0 0 rgba(184,100,74,0.5); }
-    100% { box-shadow: 0 0 0 14px rgba(184,100,74,0); }
-  }
-  .mic-btn[data-state="recording"] svg { animation: mic-bob 0.9s ease-in-out infinite; }
-  @keyframes mic-bob {
-    0%,100% { transform: scale(1); }
-    50%     { transform: scale(1.15); }
-  }
-
-  button.translate {
-    width: 100%;
-    margin-top: 10px;
-    padding: 13px;
-    background: transparent;
-    color: var(--sage-deep);
-    font-family: var(--jakarta);
-    font-weight: 600;
-    font-size: 14px;
-    border: 1px solid var(--sage);
-    border-radius: 14px;
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s;
-  }
-  button.translate:hover { background: var(--sage-soft); }
-  button.translate:disabled { opacity: 0.55; cursor: wait; }
-
-  .output { margin-top: 22px; min-height: 60px; }
-  .output-card {
-    background: var(--bg-card);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    padding: 20px 20px 18px;
-    animation: rise 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  /* Scroll-back history — older translations below the latest */
-  .history-divider {
-    margin: 22px 0 10px;
-    font-size: 11px; font-weight: 700; letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: var(--ink-mute);
-  }
-  .output-card--compact {
-    padding: 14px 16px;
-    margin-bottom: 8px;
-    animation: none;
-  }
-  .output-card--compact .output-text {
-    font-size: 15.5px;
-    font-weight: 500;
-    margin-bottom: 10px;
-    line-height: 1.4;
-  }
-  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-  .output-text {
-    font-size: clamp(20px, 4.5vw, 24px);
-    font-weight: 600;
-    color: var(--ink);
-    line-height: 1.35;
-    letter-spacing: -0.018em;
-    margin-bottom: 14px;
-  }
-  .output-meta {
-    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
-  }
-  .conf-pill, .medical-pill {
-    font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
-    padding: 4px 10px; border-radius: 99px;
-    text-transform: uppercase;
-  }
-  .conf-pill.high { background: var(--sage-soft); color: var(--sage-deep); }
-  .conf-pill.mid  { background: var(--warn-soft); color: var(--warn); }
-  .conf-pill.low  { background: var(--coral-soft); color: var(--coral-deep); }
-  .conf-pill.na   { background: rgba(42,42,40,0.05); color: var(--ink-mute); }
-  .medical-pill {
-    background: rgba(42,42,40,0.05); color: var(--ink-soft);
-    letter-spacing: 0.02em; text-transform: none; font-weight: 600;
-  }
-  .source-badge {
-    margin-left: auto;
-    font-size: 10px; color: var(--ink-mute);
-    letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700;
-  }
-  .speak-btn {
-    margin-left: auto;
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 6px 11px;
-    background: var(--sage-soft);
-    color: var(--sage-deep);
-    border: 1px solid transparent;
-    border-radius: 99px;
-    font-family: var(--jakarta);
-    font-weight: 600;
-    font-size: 11.5px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s, border-color 0.15s;
-  }
-  .speak-btn:hover { background: rgba(154,172,146,0.28); }
-  .speak-btn svg   { width: 13px; height: 13px; }
-  .speak-btn[data-state="playing"] {
-    background: var(--sage);
-    color: var(--bg-card);
-    border-color: var(--sage-deep);
-  }
-  .speak-btn[data-state="playing"] svg { animation: speak-wave 0.7s ease-in-out infinite; }
-  @keyframes speak-wave {
-    0%,100% { transform: scaleY(1); }
-    50%     { transform: scaleY(1.2); }
-  }
-  .reasoning {
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
-    font-size: 13px; color: var(--ink-mute); line-height: 1.5;
-  }
-
-  .status {
-    text-align: center;
-    padding: 28px 20px;
-    color: var(--ink-mute);
-    font-size: 13.5px;
-  }
-  .status.error { color: var(--coral-deep); }
-
-  .footer-note {
-    margin-top: 44px;
-    font-size: 12px;
-    color: var(--ink-mute);
-    text-align: center;
-    line-height: 1.55;
-  }
-  .footer-note a { color: var(--ink-soft); text-decoration: underline; text-decoration-color: var(--line-strong); }
+  .footer-note { font-size: 12px; color: var(--ink-mute); margin-top: 26px; text-align: center; }
+  .footer-note a { color: var(--ink-soft); text-decoration: underline; text-underline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -434,586 +236,225 @@
     <span class="pill-tag">Early POC</span>
   </div>
 
-  <div id="sessionBanner"></div>
+  <!-- Main view (hidden until gates pass; replaced wholesale if blocker fires) -->
+  <div id="main">
+    <h1 id="greeting">Hi there<em>.</em></h1>
+    <p class="lede">What do you want to do right now?</p>
 
-  <div id="minutesMeter" class="minutes-meter" hidden>
-    <div class="minutes-meter__text">
-      <strong id="mmUsed">0</strong> of <strong>30</strong> free voice minutes this month
+    <div id="sessionBanner"></div>
+
+    <div class="feature-grid">
+      <a href="/app/translator/" class="feature-card" id="translateCard" aria-label="Open translator">
+        <div class="feature-card__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
+          </svg>
+        </div>
+        <div class="feature-card__title">Translate</div>
+        <div class="feature-card__sub">Real-time German &#8646; English with medical context</div>
+        <span class="feature-card__arrow" aria-hidden="true">&rarr;</span>
+      </a>
+
+      <a href="/app/practice/" class="feature-card" id="practiceCard" aria-label="Open practice">
+        <div class="feature-card__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 6h16M4 12h16M4 18h10"/>
+            <circle cx="19" cy="18" r="2.5"/>
+          </svg>
+        </div>
+        <div class="feature-card__title">Practice</div>
+        <div class="feature-card__sub">Drill handover phrases</div>
+        <span id="scoreBadge" class="score-badge" hidden></span>
+        <span class="feature-card__arrow" aria-hidden="true">&rarr;</span>
+      </a>
     </div>
-    <div class="minutes-meter__bar"><div class="minutes-meter__fill" id="mmFill" style="width:0%"></div></div>
-    <a id="mmCta" href="/pricing.html" class="minutes-meter__cta" hidden>Upgrade</a>
+
+    <div id="minutesMeter" class="minutes-meter" hidden>
+      <div class="minutes-meter__text">
+        <strong id="mmUsed">0</strong> of <strong>30</strong> free voice minutes this month
+      </div>
+      <div class="minutes-meter__bar"><div class="minutes-meter__fill" id="mmFill" style="width:0%"></div></div>
+      <a id="mmCta" href="/pricing.html" class="minutes-meter__cta" hidden>Upgrade</a>
+    </div>
+
+    <p class="footer-note">
+      <a href="/">&larr; Back to kayacare.app</a>
+    </p>
   </div>
-
-  <nav class="mode-nav" aria-label="Mode">
-    <a href="/app/" class="active">Translate</a>
-    <a href="/app/practice/">Practice</a>
-  </nav>
-
-  <h1>Translate a <em>shift phrase</em>.</h1>
-  <p class="lede">Type what a patient said, a line from a handover, or a reply. Kaya understands medical terms and dialect — and flags when it isn't sure.</p>
-
-  <div class="output-lang">
-    <label for="outputLang">Translate to</label>
-    <select id="outputLang" aria-label="Output language">
-      <option value="en">English</option>
-      <optgroup label="Coming soon">
-        <option disabled>Hindi</option>
-        <option disabled>Tamil</option>
-        <option disabled>Telugu</option>
-        <option disabled>Malayalam</option>
-        <option disabled>Tagalog</option>
-        <option disabled>Arabic</option>
-        <option disabled>Spanish</option>
-        <option disabled>Portuguese</option>
-        <option disabled>Polish</option>
-        <option disabled>Hungarian</option>
-        <option disabled>Romanian</option>
-        <option disabled>Vietnamese</option>
-      </optgroup>
-    </select>
-  </div>
-
-  <textarea id="source" placeholder="Type or paste in German or English — Kaya detects which."></textarea>
-
-  <button type="button" class="mic-btn" id="micBtn" data-state="idle" aria-label="Record voice">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-    <span id="micLabel">Tap to speak</span>
-  </button>
-
-  <button type="button" class="translate" id="translateBtn">Translate typed text</button>
-  <p class="hint">Voice uses Kaya's server — instant, no downloads. <kbd>⌘</kbd><kbd>↵</kbd> translates typed text.</p>
-
-  <div class="output" id="output"></div>
-
-  <p class="footer-note">
-    Voice in and read-aloud are live. Patient workspace is next.<br>
-    <a href="/">Back to kayacare.app</a>
-  </p>
 </div>
 
 <script type="module">
-import { mountSessionBanner, bumpTranslationCount, getSession } from '/app/session.js';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { mountSessionBanner } from '/app/session.js';
 
-// ============================================================
-// Gate 1 — must be signed in (Supabase OTP)
-// ============================================================
-const cfg = await fetch('/api/config').then(r => r.json());
-const supabase = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
-  auth: { persistSession: true, autoRefreshToken: true },
-});
-const { data: { session: authSession } } = await supabase.auth.getSession();
-if (!authSession) {
-  window.location.replace('/app/signin/');
-  throw new Error('redirecting to signin');
-}
-window.kayaAuth = { supabase, accessToken: authSession.access_token, userEmail: authSession.user?.email };
-
-// ============================================================
-// Gate 2 — must be onboarded (name, primary language, app consent).
-// Cached in localStorage after first confirmation — skips a Supabase
-// round-trip on every subsequent page load.
-// ============================================================
-const ONBOARD_CACHE_KEY = 'kaya.onboarded.v1';
-const cached = (() => { try { return JSON.parse(localStorage.getItem(ONBOARD_CACHE_KEY) || 'null'); } catch { return null; } })();
-if (cached && cached.user === authSession.user.id && cached.at) {
-  // Cached — already known to be onboarded. Skip server check.
-  window.kayaAuth.displayName = cached.name || '';
-} else {
-  try {
-    const { data: profile } = await supabase
-      .from('users')
-      .select('onboarded_at, display_name')
-      .eq('auth_user_id', authSession.user.id)
-      .maybeSingle();
-    if (!profile?.onboarded_at) {
-      window.location.replace('/app/onboarding/');
-      throw new Error('redirecting to onboarding');
-    }
-    window.kayaAuth.displayName = profile.display_name || '';
-    try {
-      localStorage.setItem(ONBOARD_CACHE_KEY, JSON.stringify({
-        user: authSession.user.id,
-        name: profile.display_name || '',
-        at:   profile.onboarded_at,
-      }));
-    } catch { /* quota; ignore */ }
-  } catch (err) {
-    if (err?.message === 'redirecting to onboarding') throw err;
-    console.warn('[kaya] onboarded check failed, continuing', err?.message);
-  }
-}
-
-// Patient session is OPTIONAL — translator works without it.
-// Banner below will prompt the user to start one if they want patient context.
-
-document.body.style.visibility = 'visible';
-
-const sourceEl    = document.getElementById('source');
-const btn         = document.getElementById('translateBtn');
-const output      = document.getElementById('output');
-const micBtn      = document.getElementById('micBtn');
-const micLabel    = document.getElementById('micLabel');
-const outputLangEl = document.getElementById('outputLang');
-let   outputLang  = outputLangEl?.value || 'en';
-outputLangEl?.addEventListener('change', () => {
-  outputLang = outputLangEl.value || 'en';
-  stopSpeaking();
-});
-
-mountSessionBanner(document.getElementById('sessionBanner'), {
-  onEndSession: (summary) => {
-    if (!summary) return;
-    alert(`Session ended. ${summary.translationCount} translations recorded on this device.`);
-  },
-});
-
-/* ==================== Free-tier minutes meter ==================== */
+const ONBOARDED_CACHE_KEY = 'kaya.onboarded.v1';
 const MAX_FREE_MINUTES = 30;
-let voiceMinutesUsed = 0;
 
-async function loadMinutesUsed() {
+// ============================================================
+// Bootstrap + gates
+// ============================================================
+let supabase, authSession, displayName = null;
+
+try {
+  const cfg = await fetch('/api/config').then(r => r.json());
+  supabase = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
+    auth: { persistSession: true, autoRefreshToken: true },
+  });
+} catch (err) {
+  console.error('[kaya] config fetch failed', err);
+  // Last-ditch: unhide with a generic greeting so user isn't staring at a blank tab.
+  document.body.classList.add('ready');
+  throw err;
+}
+
+// Gate 1: Supabase auth.
+{
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) {
+    window.location.replace('/app/signin/');
+    throw new Error('redirecting to signin');
+  }
+  authSession = session;
+}
+
+// Gate 2: Onboarded + whitelist check (batched into one query).
+// Cache hit means onboarded — we still need whitelist from DB on cold loads,
+// but we can skip the onboarded DB round-trip if the cache is warm.
+let profile = null;
+let onboardedFromCache = false;
+try {
+  const raw = localStorage.getItem(ONBOARDED_CACHE_KEY);
+  if (raw) {
+    const cached = JSON.parse(raw);
+    if (cached && cached.user === authSession.user.id && cached.at) {
+      onboardedFromCache = true;
+      displayName = cached.name || null;
+    }
+  }
+} catch { /* ignore */ }
+
+try {
+  const { data } = await supabase
+    .from('users')
+    .select('onboarded_at, display_name, whitelisted_at, voice_minutes_used')
+    .eq('auth_user_id', authSession.user.id)
+    .maybeSingle();
+  profile = data || null;
+} catch (err) {
+  console.warn('[kaya] profile lookup failed', err?.message);
+}
+
+if (!profile?.onboarded_at && !onboardedFromCache) {
+  window.location.replace('/app/onboarding/');
+  throw new Error('redirecting to onboarding');
+}
+
+// Refresh the cache with whatever the DB just told us (authoritative).
+if (profile?.onboarded_at) {
+  displayName = profile.display_name || displayName || null;
+  try {
+    localStorage.setItem(ONBOARDED_CACHE_KEY, JSON.stringify({
+      user: authSession.user.id,
+      name: displayName,
+      at:   profile.onboarded_at,
+    }));
+  } catch { /* ignore */ }
+}
+
+// Gate 3: Whitelist. Fail CLOSED — if the profile fetch failed (null), show
+// the blocker too. Refreshing re-runs the query; a legitimate whitelisted
+// user hits the blocker only on a transient network issue and recovers on
+// reload, which is the correct trade-off for an access-gate.
+if (!profile || !profile.whitelisted_at) {
+  renderBlocker();
+  document.body.classList.add('ready');
+  throw new Error('waitlisted — blocker shown');
+}
+
+// ============================================================
+// Render dashboard (all gates passed)
+// ============================================================
+if (displayName) {
+  const greeting = document.getElementById('greeting');
+  greeting.innerHTML = `Hi, ${escapeHtml(displayName)}<em>.</em>`;
+}
+
+document.body.classList.add('ready');
+
+mountSessionBanner(document.getElementById('sessionBanner'));
+
+// Whole-card navigation: the <a> already handles click, but keep Enter/Space
+// accessible even if someone swaps the anchor for a div later.
+// (No extra JS needed right now — anchors handle everything natively.)
+
+// ---------- Practice score badge (non-blocking) ----------
+(async () => {
   try {
     const { data, error } = await supabase
-      .from('users')
-      .select('voice_minutes_used')
+      .from('practice_totals')
+      .select('today_total, lifetime_total')
       .eq('auth_user_id', authSession.user.id)
       .maybeSingle();
     if (error) throw error;
-    voiceMinutesUsed = Number(data?.voice_minutes_used || 0);
-    updateMinutesUI();
+    const today    = Number(data?.today_total    || 0);
+    const lifetime = Number(data?.lifetime_total || 0);
+    if (today > 0 || lifetime > 0) {
+      const badge = document.getElementById('scoreBadge');
+      badge.textContent = `Today ${today} · Lifetime ${lifetime}`;
+      badge.hidden = false;
+    }
   } catch (err) {
-    // Column may not exist yet (migration not run). Silent — meter stays hidden.
-    console.warn('[kaya] minutes lookup failed', err?.message);
+    // RLS or missing view — silently skip. Badge stays hidden, page still works.
+    console.warn('[kaya] practice_totals lookup failed', err?.message);
   }
-}
+})();
 
-function updateMinutesUI() {
+// ---------- Voice minutes meter ----------
+// voice_minutes_used came in with the main profile query above (single
+// round trip). No separate fetch needed.
+renderMinutesMeter(Number(profile?.voice_minutes_used || 0));
+
+// ============================================================
+// Helpers
+// ============================================================
+function renderMinutesMeter(used) {
   const meter = document.getElementById('minutesMeter');
   const usedEl = document.getElementById('mmUsed');
   const fillEl = document.getElementById('mmFill');
   const ctaEl  = document.getElementById('mmCta');
   if (!meter) return;
   meter.hidden = false;
-  const pct = Math.min(100, (voiceMinutesUsed / MAX_FREE_MINUTES) * 100);
+  const pct = Math.min(100, (used / MAX_FREE_MINUTES) * 100);
   fillEl.style.width = pct + '%';
-  usedEl.textContent = voiceMinutesUsed < 1
-    ? voiceMinutesUsed.toFixed(2)
-    : voiceMinutesUsed.toFixed(1);
-  meter.classList.toggle('warn', voiceMinutesUsed >= MAX_FREE_MINUTES * 0.75 && voiceMinutesUsed < MAX_FREE_MINUTES);
-  meter.classList.toggle('over', voiceMinutesUsed >= MAX_FREE_MINUTES);
-  ctaEl.hidden = voiceMinutesUsed < MAX_FREE_MINUTES;
+  usedEl.textContent = used < 1 ? used.toFixed(2) : used.toFixed(1);
+  meter.classList.toggle('warn', used >= MAX_FREE_MINUTES * 0.75 && used < MAX_FREE_MINUTES);
+  meter.classList.toggle('over', used >= MAX_FREE_MINUTES);
+  ctaEl.hidden = used < MAX_FREE_MINUTES;
 }
 
-loadMinutesUsed();
-
-/* ==================== Web Speech API TTS ==================== */
-// Free, zero-weight read-aloud. iOS/Safari uses Siri voices (genuinely good),
-// Android uses Google TTS, desktop uses OS voices. If the browser doesn't
-// support it at all (rare), the speak button just isn't rendered.
-const TTS_OK = typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined';
-let   voicesCache = [];
-let   currentUtterance = null;
-
-function refreshVoices() {
-  if (!TTS_OK) return;
-  voicesCache = speechSynthesis.getVoices();
-}
-if (TTS_OK) {
-  refreshVoices();
-  // Some browsers (Chrome, Firefox) load voices asynchronously after page load.
-  speechSynthesis.addEventListener('voiceschanged', refreshVoices);
-}
-
-// Pick the best voice for a target language. Web Speech API voice quality
-// varies wildly: OS "local" voices are usually robotic (Microsoft Zira,
-// eSpeak); cloud/neural voices (Google, Siri, Apple Enhanced, Edge Natural)
-// sound human. Prefer the human-sounding ones when available.
-function pickVoice(langCode) {
-  if (!voicesCache.length) return null;
-  const exact = voicesCache.filter(v => v.lang.toLowerCase().startsWith(langCode));
-  if (!exact.length) return null;
-
-  // Ranked passes, best-sounding first. Each filter returns a candidate or null.
-  const tiers = [
-    // 1. Apple premium/enhanced/Siri voices (iOS 14.5+, macOS Monterey+)
-    v => /\b(premium|enhanced|siri)\b/i.test(v.name),
-    // 2. Microsoft Edge "Natural" neural voices (Windows/Edge)
-    v => /natural|neural/i.test(v.name),
-    // 3. Google's remote neural voices (Chrome desktop + Android)
-    v => /google/i.test(v.name) && !v.localService,
-    // 4. Any remote (cloud) voice — usually better than local OS voices
-    v => !v.localService,
-    // 5. Known-good local voices by name
-    v => /samantha|daniel|anna|markus|karen|fiona|moira|yelda|alex|petra/i.test(v.name),
-    // 6. The browser's declared default for this language
-    v => v.default,
-  ];
-  for (const test of tiers) {
-    const match = exact.find(test);
-    if (match) return match;
-  }
-  return exact[0];
-}
-
-// Active audio element for ElevenLabs-streamed speech. Null when none is playing.
-let currentServerAudio = null;
-let currentServerAudioUrl = null;
-
-// Try server TTS (ElevenLabs) first. Fallback to Web Speech API if server
-// returns 503 (not configured / failed) or the network is unreachable.
-async function speak(text, langCode, { onEnd } = {}) {
-  if (!text) return;
-  stopSpeaking();
-
-  // Attempt server-side TTS
-  try {
-    const res = await fetch('/api/tts', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text, lang: langCode }),
-    });
-    if (res.ok) {
-      const blob = await res.blob();
-      const url  = URL.createObjectURL(blob);
-      currentServerAudioUrl = url;
-      const audio = new Audio(url);
-      currentServerAudio = audio;
-      audio.onended = () => { cleanupServerAudio(); onEnd?.(); };
-      audio.onerror = () => { cleanupServerAudio(); onEnd?.(); };
-      await audio.play();
-      return;
-    }
-    // Non-OK (503 not_configured, 429 rate_limited, etc.) — fall through to browser TTS
-  } catch (err) {
-    // Network error — fall through to browser TTS
-    console.warn('[kaya] server TTS failed, using browser fallback', err?.message);
-  }
-
-  // Fallback: Web Speech API
-  if (!TTS_OK) { onEnd?.(); return; }
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang  = langCode === 'de' ? 'de-DE' : 'en-US';
-  u.rate  = 0.95;
-  u.pitch = 1.0;
-  const v = pickVoice(langCode);
-  if (v) u.voice = v;
-  u.onend   = () => { currentUtterance = null; onEnd?.(); };
-  u.onerror = () => { currentUtterance = null; onEnd?.(); };
-  currentUtterance = u;
-  speechSynthesis.speak(u);
-}
-
-function cleanupServerAudio() {
-  if (currentServerAudio) {
-    try { currentServerAudio.pause(); } catch {}
-    currentServerAudio = null;
-  }
-  if (currentServerAudioUrl) {
-    try { URL.revokeObjectURL(currentServerAudioUrl); } catch {}
-    currentServerAudioUrl = null;
-  }
-}
-
-function stopSpeaking() {
-  // Server audio
-  cleanupServerAudio();
-  // Browser TTS
-  if (TTS_OK && (speechSynthesis.speaking || speechSynthesis.pending)) {
-    speechSynthesis.cancel();
-  }
-  currentUtterance = null;
-  // Reset any visible playing-state buttons
-  document.querySelectorAll('.speak-btn[data-state="playing"]').forEach(btn => {
-    btn.dataset.state = 'idle';
-    const label = btn.querySelector('.speak-label');
-    if (label) label.textContent = 'Hear it';
-  });
-}
-
-async function translate() {
-  const text = sourceEl.value.trim();
-  if (!text) return;
-
-  stopSpeaking();
-  btn.disabled = true;
-  btn.textContent = 'Translating…';
-  output.innerHTML = '<div class="status">Working…</div>';
-
-  try {
-    const res = await fetch('/api/translate', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'authorization': `Bearer ${window.kayaAuth.accessToken}`,
-      },
-      body: JSON.stringify({ text, from: 'auto', to: outputLang }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      output.innerHTML = `<div class="status error">Couldn't translate: ${escapeHtml(data.error || 'server_error')}</div>`;
-      return;
-    }
-    bumpTranslationCount();
-    renderResult(data);
-  } catch (err) {
-    output.innerHTML = `<div class="status error">Can't reach the translator — check your connection.</div>`;
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'Translate typed text';
-  }
-}
-
-/* ==================== voice input (server-side Whisper via /api/transcribe) ==================== */
-// Local Whisper-WASM was too slow (20-50s on phone CPU) and accuracy-capped
-// at browser-tolerable model sizes. Server-side whisper-large-v3 is ~2-4s
-// and materially more accurate, at the cost of needing network.
-let mediaStream = null;
-let mediaRecorder = null;
-let audioChunks = [];
-let audioMime = 'audio/webm';
-let isRecording = false;
-let recordingStartedAt = 0;
-let lastDurationSec = 0;
-
-async function startRecording() {
-  try {
-    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    // Prefer webm/opus where supported; fall back to whatever the browser gives us
-    const options = {};
-    if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.('audio/webm;codecs=opus')) {
-      options.mimeType = 'audio/webm;codecs=opus';
-    } else if (MediaRecorder.isTypeSupported?.('audio/mp4')) {
-      options.mimeType = 'audio/mp4';
-    }
-    mediaRecorder = new MediaRecorder(mediaStream, options);
-    audioChunks = [];
-    audioMime = mediaRecorder.mimeType || 'audio/webm';
-    mediaRecorder.ondataavailable = (e) => { if (e.data.size) audioChunks.push(e.data); };
-    mediaRecorder.onstop = transcribeAudio;
-    mediaRecorder.start();
-    isRecording = true;
-    recordingStartedAt = Date.now();
-    setMicState('recording');
-  } catch (err) {
-    setMicState('idle');
-    if (err.name === 'NotAllowedError') {
-      showError('Microphone access was denied. Allow it in your browser settings.');
-    } else {
-      showError('Couldn\'t start recording.');
-    }
-  }
-}
-
-function stopRecording() {
-  if (!isRecording) return;
-  isRecording = false;
-  lastDurationSec = recordingStartedAt
-    ? Math.max(0, (Date.now() - recordingStartedAt) / 1000)
-    : 0;
-  try { mediaRecorder.stop(); } catch (_) {}
-  mediaStream?.getTracks().forEach((t) => t.stop());
-  setMicState('transcribing');
-}
-
-async function transcribeAudio() {
-  try {
-    if (!audioChunks.length) {
-      setMicState('idle');
-      showError('Didn\'t hear anything. Try again.');
-      return;
-    }
-    const blob = new Blob(audioChunks, { type: audioMime });
-    const qs = new URLSearchParams({
-      from: 'auto',
-      to: outputLang,
-      duration_sec: lastDurationSec.toFixed(2),
-    }).toString();
-    const res = await fetch(`/api/voice-translate?${qs}`, {
-      method: 'POST',
-      headers: {
-        'content-type': blob.type || 'audio/webm',
-        'authorization': `Bearer ${window.kayaAuth.accessToken}`,
-      },
-      body: blob,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      setMicState('idle');
-      showError('Couldn\'t transcribe that. Try again.');
-      return;
-    }
-    const text = (data.transcription || '').trim();
-    if (!text) {
-      setMicState('idle');
-      showError('Couldn\'t hear any speech. Try again.');
-      return;
-    }
-    sourceEl.value = text;
-    setMicState('idle');
-    bumpTranslationCount();
-    // Optimistically increment the local minutes counter (server-side is
-    // source of truth; this just keeps the UI responsive between reloads).
-    const capped = Math.min(120, lastDurationSec);
-    voiceMinutesUsed = +(voiceMinutesUsed + capped / 60).toFixed(3);
-    updateMinutesUI();
-    // Voice-translate already returned the translation — render directly.
-    renderResult({
-      translation:   data.translation,
-      confidence:    data.confidence,
-      reasoning:     data.reasoning,
-      medical_terms: data.medical_terms,
-    });
-  } catch (err) {
-    console.error('voice-translate failed', err);
-    setMicState('idle');
-    showError('Couldn\'t reach the server. Check your connection.');
-  }
-}
-
-function setMicState(state) {
-  micBtn.dataset.state = state;
-  const labels = {
-    idle: 'Tap to speak',
-    recording: '● Recording — tap to stop',
-    transcribing: 'Transcribing…',
-  };
-  micLabel.textContent = labels[state] || labels.idle;
-  micBtn.disabled = state === 'transcribing';
-}
-function showError(msg) {
-  output.innerHTML = `<div class="status error">${escapeHtml(msg)}</div>`;
-}
-
-micBtn.addEventListener('click', () => {
-  stopSpeaking();
-  if (isRecording) stopRecording();
-  else startRecording();
-});
-
-function confClass(c) {
-  if (c == null) return 'na';
-  if (c >= 4) return 'high';
-  if (c >= 3) return 'mid';
-  return 'low';
-}
-function confLabel(c) {
-  if (c == null)  return '✗ Rough guess';
-  if (c >= 4)     return '✓ Looks right';
-  if (c >= 3)     return '? Double-check';
-  return '! Not sure';
-}
-
-// History of recent translations — newest first, capped at 5 total (1 featured + 4 earlier).
-const historyItems = [];
-let historyIdSeq = 0;
-
-function cardHtml(item, { compact = false } = {}) {
-  const pills = (item.medical_terms || []).map(t => `<span class="medical-pill">${escapeHtml(t)}</span>`).join('');
-  const speakBtn = TTS_OK
-    ? `<button type="button" class="speak-btn" data-state="idle" data-item-id="${item.id}" aria-label="Read translation aloud">
-         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
-         <span class="speak-label">Hear it</span>
-       </button>`
-    : '';
-  const copyBtn = `<button type="button" class="copy-btn" data-state="idle" data-item-id="${item.id}" aria-label="Copy translation">
-     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
-     <span class="copy-label">Copy</span>
-   </button>`;
-  // Show confidence + medical pills only on the featured card. Compact cards keep the controls but drop the pills for clarity.
-  const metaContent = compact
-    ? `${copyBtn}${speakBtn}`
-    : `<span class="conf-pill ${confClass(item.confidence)}">${confLabel(item.confidence)}</span>${pills}${copyBtn}${speakBtn}`;
-  return `
-    <div class="output-card${compact ? ' output-card--compact' : ''}" data-item-id="${item.id}">
-      <div class="output-text">${escapeHtml(item.translation)}</div>
-      <div class="output-meta">${metaContent}</div>
-      ${(!compact && item.reasoning) ? `<div class="reasoning">${escapeHtml(item.reasoning)}</div>` : ''}
-    </div>`;
-}
-
-function renderOutput() {
-  if (!historyItems.length) { output.innerHTML = ''; return; }
-  const [latest, ...older] = historyItems;
-  const olderHtml = older.length
-    ? `<div class="history-divider">Earlier in this session</div>${older.map(h => cardHtml(h, { compact: true })).join('')}`
-    : '';
-  output.innerHTML = cardHtml(latest) + olderHtml;
-  wireCardActions();
-}
-
-function wireCardActions() {
-  // Copy buttons
-  output.querySelectorAll('.copy-btn').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const item = historyItems.find(h => h.id === btn.dataset.itemId);
-      if (!item) return;
-      try {
-        await navigator.clipboard.writeText(item.translation);
-        btn.dataset.state = 'copied';
-        btn.querySelector('.copy-label').textContent = 'Copied';
-        setTimeout(() => {
-          btn.dataset.state = 'idle';
-          btn.querySelector('.copy-label').textContent = 'Copy';
-        }, 1600);
-      } catch {
-        btn.querySelector('.copy-label').textContent = "Can't copy";
-      }
-    });
-  });
-  // Speak buttons
-  output.querySelectorAll('.speak-btn').forEach(btn => {
-    const setSpeakState = (state) => {
-      btn.dataset.state = state;
-      const label = btn.querySelector('.speak-label');
-      if (label) label.textContent = state === 'playing' ? 'Stop' : 'Hear it';
-    };
-    btn.addEventListener('click', () => {
-      const item = historyItems.find(h => h.id === btn.dataset.itemId);
-      if (!item) return;
-      if (btn.dataset.state === 'playing') {
-        stopSpeaking();
-        setSpeakState('idle');
-        return;
-      }
-      // Reset any other card that was playing
-      output.querySelectorAll('.speak-btn[data-state="playing"]').forEach(other => {
-        other.dataset.state = 'idle';
-        const l = other.querySelector('.speak-label');
-        if (l) l.textContent = 'Hear it';
-      });
-      setSpeakState('playing');
-      speak(item.translation, outputLang, {
-        onEnd: () => setSpeakState('idle'),
-      });
-    });
-  });
-}
-
-function renderResult(r) {
-  const item = {
-    id: 'h_' + (++historyIdSeq) + '_' + Date.now().toString(36),
-    translation:   r.translation,
-    confidence:    r.confidence,
-    reasoning:     r.reasoning,
-    medical_terms: r.medical_terms || [],
-  };
-  historyItems.unshift(item);
-  if (historyItems.length > 5) historyItems.length = 5;
-  renderOutput();
+function renderBlocker() {
+  const main = document.getElementById('main');
+  main.innerHTML = `
+    <h1>You're on the <em>waitlist</em> for Kaya.</h1>
+    <p class="lede">Thanks for signing up — we'll email you the moment your access is ready.</p>
+    <div class="card">
+      <div class="blocker">
+        <h2 tabindex="-1">No action needed from you right now.</h2>
+        <p>We're rolling access out in small waves so we can support each new caregiver properly.</p>
+        <a href="/" class="btn">&larr; Back to kayacare.app</a>
+      </div>
+    </div>
+    <p class="footer-note" style="margin-top:22px;">
+      Signed in as ${escapeHtml(authSession?.user?.email || '')}.
+    </p>`;
+  const heading = main.querySelector('.blocker h2');
+  if (heading) heading.focus();
 }
 
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 }
-
-btn.addEventListener('click', translate);
-sourceEl.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-    e.preventDefault();
-    translate();
-  }
-});
 </script>
 
 </body>
