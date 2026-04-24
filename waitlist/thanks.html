@@ -125,15 +125,6 @@
   }
   .note a { color: var(--ink-soft); }
 
-  .sandbox-tag {
-    display: inline-block;
-    background: var(--warn-soft); color: var(--warn);
-    border: 1px dashed var(--warn);
-    font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
-    padding: 4px 10px; border-radius: 99px;
-    margin-bottom: 14px;
-  }
-
   footer { padding: 32px 0; background: var(--bg-alt); border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-mute); }
   .foot-inner { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
   .foot-inner a { color: var(--ink-soft); text-decoration: none; font-weight: 500; }
@@ -151,16 +142,12 @@
 
 <main>
   <div class="container">
-    <div style="text-align:center;">
-      <span class="sandbox-tag" id="sandboxTag" hidden>Sandbox test</span>
-    </div>
-
     <div class="burst" aria-hidden="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
     </div>
 
     <h1>You're in, <em>founding member</em>.</h1>
-    <p class="lede">The payment went through. Paddle has emailed your receipt to the address you checked out with. Here's what happens from here.</p>
+    <p class="lede">Payment confirmed. Thank you — really. Paddle has emailed your receipt to the address you checked out with. Here's what happens from here.</p>
 
     <div class="card">
       <h2>What's next</h2>
@@ -208,22 +195,12 @@
 </footer>
 
 <script>
-  // Detect sandbox checkout return — Paddle passes its transaction ID as
-  // ?_ptxn=... on the successUrl. In sandbox those IDs live in a different
-  // dataset than production, so while we can't verify server-side from the
-  // client alone, we can at least badge test transactions so real buyers
-  // post-go-live don't see the "Sandbox test" label.
+  // Paddle passes its transaction ID as ?_ptxn=... on the successUrl.
+  // We forward it to Vercel Analytics as a conversion event so we can
+  // track founding-member conversion rate over time.
   const qs = new URLSearchParams(window.location.search);
   const txn = qs.get('_ptxn');
-  if (window.location.hostname === 'kayacare.app' && txn && txn.includes('txn_')) {
-    // In sandbox, our pricing page script still sets Environment=sandbox, so
-    // every real /thanks.html arrival right now is sandbox. Show the badge.
-    // Remove/flip this check the day we set Environment=production.
-    document.getElementById('sandboxTag').hidden = false;
-  }
 
-  // Fire a conversion event for Vercel Analytics so we can track founding-
-  // member conversion rate over time in the Analytics dashboard.
   if (window.va) {
     window.va('event', { name: 'founding_member_paid', data: { txn: txn || null } });
   }

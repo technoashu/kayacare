@@ -592,7 +592,9 @@ const supabase = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
 const { data: { session: authSession } } = await supabase.auth.getSession();
 if (!authSession) {
   window.location.replace('/app/signin/');
-  throw new Error('redirecting to signin');
+  // Park the module here until the browser actually navigates away. Avoids
+  // the cosmetic `pageerror` a `throw` would produce in DevTools / Sentry.
+  await new Promise(() => {});
 }
 window.kayaAuth = { supabase, accessToken: authSession.access_token, userEmail: authSession.user?.email };
 
@@ -615,7 +617,9 @@ if (cached && cached.user === authSession.user.id && cached.at) {
       .maybeSingle();
     if (!profile?.onboarded_at) {
       window.location.replace('/app/onboarding/');
-      throw new Error('redirecting to onboarding');
+      // Park the module until navigation settles — see note on the signin
+      // redirect above. Prevents a pageerror in DevTools/Sentry.
+      await new Promise(() => {});
     }
     window.kayaAuth.displayName = profile.display_name || '';
     try {
@@ -626,7 +630,6 @@ if (cached && cached.user === authSession.user.id && cached.at) {
       }));
     } catch { /* quota; ignore */ }
   } catch (err) {
-    if (err?.message === 'redirecting to onboarding') throw err;
     console.warn('[kaya] onboarded check failed, continuing', err?.message);
   }
 }

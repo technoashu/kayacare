@@ -64,6 +64,9 @@
 
 html { scroll-behavior: smooth; }
 
+/* Belt: html must also clip horizontally — some engines scroll the
+   documentElement, not body, so overflow-x on body alone isn't enough. */
+html { overflow-x: hidden; }
 body {
   font-family: var(--jakarta);
   background: var(--bg-page);
@@ -249,11 +252,17 @@ section.alt { background: var(--bg-alt); }
 .phone-wrap {
   display: flex; justify-content: center;
   position: relative;
+  /* Contain the ::before glow so it doesn't extend the document's horizontal
+     scroll area on narrow viewports. The glow still renders inside the bounds. */
+  overflow: hidden;
 }
 .phone-wrap::before {
   content: "";
   position: absolute;
-  inset: -40px -40px -40px -40px;
+  /* Previously inset: -40px on all sides — the horizontal -40px overflowed the
+     viewport on mobile (caused a ~25px horizontal scroll at 375px). Keep the
+     vertical glow generous, but contain the horizontal bleed. */
+  inset: -40px 0 -40px 0;
   background: radial-gradient(circle at center, var(--sage-wash), transparent 65%);
   z-index: -1;
 }

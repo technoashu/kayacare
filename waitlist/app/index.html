@@ -308,6 +308,11 @@ const MAX_FREE_MINUTES = 30;
 // ============================================================
 // Bootstrap + gates
 // ============================================================
+// `redirecting` flips true when we fire location.replace() for an auth or
+// onboarding gate. All downstream gate logic is fenced inside `if (!redirecting)`
+// blocks so we don't run queries mid-navigation and don't emit a cosmetic
+// pageerror from throwing.
+let redirecting = false;
 let supabase, authSession, displayName = null;
 
 try {
@@ -339,9 +344,10 @@ document.getElementById('signOutBtn')?.addEventListener('click', async () => {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) {
     window.location.replace('/app/signin/');
-    throw new Error('redirecting to signin');
+    redirecting = true;
+  } else {
+    authSession = session;
   }
-  authSession = session;
 }
 
 // Gate 2: Onboarded + whitelist check (batched into one query).
@@ -349,102 +355,105 @@ document.getElementById('signOutBtn')?.addEventListener('click', async () => {
 // but we can skip the onboarded DB round-trip if the cache is warm.
 let profile = null;
 let onboardedFromCache = false;
-try {
-  const raw = localStorage.getItem(ONBOARDED_CACHE_KEY);
-  if (raw) {
-    const cached = JSON.parse(raw);
-    if (cached && cached.user === authSession.user.id && cached.at) {
-      onboardedFromCache = true;
-      displayName = cached.name || null;
+if (!redirecting) {
+  try {
+    const raw = localStorage.getItem(ONBOARDED_CACHE_KEY);
+    if (raw) {
+      const cached = JSON.parse(raw);
+      if (cached && cached.user === authSession.user.id && cached.at) {
+        onboardedFromCache = true;
+        displayName = cached.name || null;
+      }
     }
-  }
-} catch { /* ignore */ }
-
-try {
-  const { data } = await supabase
-    .from('users')
-    .select('onboarded_at, display_name, whitelisted_at, voice_minutes_used')
-    .eq('auth_user_id', authSession.user.id)
-    .maybeSingle();
-  profile = data || null;
-} catch (err) {
-  console.warn('[kaya] profile lookup failed', err?.message);
-}
-
-if (!profile?.onboarded_at && !onboardedFromCache) {
-  window.location.replace('/app/onboarding/');
-  throw new Error('redirecting to onboarding');
-}
-
-// Refresh the cache with whatever the DB just told us (authoritative).
-if (profile?.onboarded_at) {
-  displayName = profile.display_name || displayName || null;
-  try {
-    localStorage.setItem(ONBOARDED_CACHE_KEY, JSON.stringify({
-      user: authSession.user.id,
-      name: displayName,
-      at:   profile.onboarded_at,
-    }));
   } catch { /* ignore */ }
-}
 
-// Gate 3: Whitelist. Fail CLOSED — if the profile fetch failed (null), show
-// the blocker too. Refreshing re-runs the query; a legitimate whitelisted
-// user hits the blocker only on a transient network issue and recovers on
-// reload, which is the correct trade-off for an access-gate.
-if (!profile || !profile.whitelisted_at) {
-  renderBlocker();
-  document.body.classList.add('ready');
-  throw new Error('waitlisted — blocker shown');
-}
-
-// ============================================================
-// Render dashboard (all gates passed)
-// ============================================================
-if (displayName) {
-  const greeting = document.getElementById('greeting');
-  greeting.innerHTML = `Hi, ${escapeHtml(displayName)}<em>.</em>`;
-}
-
-document.body.classList.add('ready');
-
-mountSessionBanner(document.getElementById('sessionBanner'));
-
-// Whole-card navigation: the <a> already handles click, but keep Enter/Space
-// accessible even if someone swaps the anchor for a div later.
-// (No extra JS needed right now — anchors handle everything natively.)
-
-// ---------- Practice score badge (non-blocking) ----------
-(async () => {
   try {
-    const { data, error } = await supabase
-      .from('practice_totals')
-      .select('today_total, lifetime_total')
+    const { data } = await supabase
+      .from('users')
+      .select('onboarded_at, display_name, whitelisted_at, voice_minutes_used')
       .eq('auth_user_id', authSession.user.id)
       .maybeSingle();
-    if (error) throw error;
-    // Server stores raw 0–100 sums; practice page displays everything on a
-    // /10 scale to match the per-card score tile. Convert here so the
-    // dashboard badge matches.
-    const rawToday    = Number(data?.today_total    || 0);
-    const rawLifetime = Number(data?.lifetime_total || 0);
-    const today    = Math.max(0, Math.round(rawToday    / 10));
-    const lifetime = Math.max(0, Math.round(rawLifetime / 10));
-    if (today > 0 || lifetime > 0) {
-      const badge = document.getElementById('scoreBadge');
-      badge.textContent = `Today ${today} · Lifetime ${lifetime}`;
-      badge.hidden = false;
-    }
+    profile = data || null;
   } catch (err) {
-    // RLS or missing view — silently skip. Badge stays hidden, page still works.
-    console.warn('[kaya] practice_totals lookup failed', err?.message);
+    console.warn('[kaya] profile lookup failed', err?.message);
   }
-})();
 
-// ---------- Voice minutes meter ----------
-// voice_minutes_used came in with the main profile query above (single
-// round trip). No separate fetch needed.
-renderMinutesMeter(Number(profile?.voice_minutes_used || 0));
+  if (!profile?.onboarded_at && !onboardedFromCache) {
+    window.location.replace('/app/onboarding/');
+    redirecting = true;
+  }
+}
+
+if (!redirecting) {
+  // Refresh the cache with whatever the DB just told us (authoritative).
+  if (profile?.onboarded_at) {
+    displayName = profile.display_name || displayName || null;
+    try {
+      localStorage.setItem(ONBOARDED_CACHE_KEY, JSON.stringify({
+        user: authSession.user.id,
+        name: displayName,
+        at:   profile.onboarded_at,
+      }));
+    } catch { /* ignore */ }
+  }
+
+  // Gate 3: Whitelist. Fail CLOSED — if the profile fetch failed (null), show
+  // the blocker too. Refreshing re-runs the query; a legitimate whitelisted
+  // user hits the blocker only on a transient network issue and recovers on
+  // reload, which is the correct trade-off for an access-gate.
+  if (!profile || !profile.whitelisted_at) {
+    renderBlocker();
+    document.body.classList.add('ready');
+  } else {
+    // ============================================================
+    // Render dashboard (all gates passed)
+    // ============================================================
+    if (displayName) {
+      const greeting = document.getElementById('greeting');
+      greeting.innerHTML = `Hi, ${escapeHtml(displayName)}<em>.</em>`;
+    }
+
+    document.body.classList.add('ready');
+
+    mountSessionBanner(document.getElementById('sessionBanner'));
+
+    // Whole-card navigation: the <a> already handles click, but keep Enter/Space
+    // accessible even if someone swaps the anchor for a div later.
+    // (No extra JS needed right now — anchors handle everything natively.)
+
+    // ---------- Practice score badge (non-blocking) ----------
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('practice_totals')
+          .select('today_total, lifetime_total')
+          .eq('auth_user_id', authSession.user.id)
+          .maybeSingle();
+        if (error) throw error;
+        // Server stores raw 0–100 sums; practice page displays everything on a
+        // /10 scale to match the per-card score tile. Convert here so the
+        // dashboard badge matches.
+        const rawToday    = Number(data?.today_total    || 0);
+        const rawLifetime = Number(data?.lifetime_total || 0);
+        const today    = Math.max(0, Math.round(rawToday    / 10));
+        const lifetime = Math.max(0, Math.round(rawLifetime / 10));
+        if (today > 0 || lifetime > 0) {
+          const badge = document.getElementById('scoreBadge');
+          badge.textContent = `Today ${today} · Lifetime ${lifetime}`;
+          badge.hidden = false;
+        }
+      } catch (err) {
+        // RLS or missing view — silently skip. Badge stays hidden, page still works.
+        console.warn('[kaya] practice_totals lookup failed', err?.message);
+      }
+    })();
+
+    // ---------- Voice minutes meter ----------
+    // voice_minutes_used came in with the main profile query above (single
+    // round trip). No separate fetch needed.
+    renderMinutesMeter(Number(profile?.voice_minutes_used || 0));
+  }
+}
 
 // ============================================================
 // Helpers

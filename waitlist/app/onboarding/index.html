@@ -260,7 +260,9 @@ const supabase = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
 const { data: { session: authSession } } = await supabase.auth.getSession();
 if (!authSession) {
   window.location.replace('/app/signin/');
-  throw new Error('redirecting to signin');
+  // Park the module here until the browser actually navigates away. Avoids
+  // the cosmetic `pageerror` a `throw` would produce in DevTools / Sentry.
+  await new Promise(() => {});
 }
 
 // If already onboarded, skip this screen entirely.
@@ -272,12 +274,11 @@ try {
     .maybeSingle();
   if (profile?.onboarded_at) {
     window.location.replace('/app/');
-    throw new Error('already onboarded');
+    // Park the module until navigation settles — see note above.
+    await new Promise(() => {});
   }
 } catch (err) {
-  // Swallow "already onboarded" — that's the redirect we want.
-  if (err?.message === 'already onboarded') throw err;
-  // Other errors: continue to onboarding form (don't block the user).
+  // Continue to onboarding form on any lookup error — don't block the user.
   console.warn('[kaya] onboarded check failed', err?.message);
 }
 
