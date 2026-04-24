@@ -226,6 +226,17 @@
 
   .footer-note { font-size: 12px; color: var(--ink-mute); margin-top: 26px; text-align: center; }
   .footer-note a { color: var(--ink-soft); text-decoration: underline; text-underline-offset: 2px; }
+
+  /* Sign-out link in topbar */
+  .topbar-right { display: inline-flex; align-items: center; gap: 10px; }
+  .signout-btn {
+    background: none; border: none; padding: 4px 2px;
+    font-family: var(--jakarta); font-size: 12.5px; font-weight: 600;
+    color: var(--ink-mute); cursor: pointer;
+    text-decoration: underline; text-underline-offset: 3px;
+    transition: color 0.15s;
+  }
+  .signout-btn:hover { color: var(--ink); }
 </style>
 </head>
 <body>
@@ -233,7 +244,10 @@
 <div class="container">
   <div class="topbar">
     <a href="/" class="brand"><span class="dot"></span>Kaya</a>
-    <span class="pill-tag">Early POC</span>
+    <div class="topbar-right">
+      <span class="pill-tag">Early POC</span>
+      <button type="button" class="signout-btn" id="signOutBtn">Sign out</button>
+    </div>
   </div>
 
   <!-- Main view (hidden until gates pass; replaced wholesale if blocker fires) -->
@@ -307,6 +321,18 @@ try {
   document.body.classList.add('ready');
   throw err;
 }
+
+// Wire the topbar sign-out button early so it works even on the waitlist
+// blocker (which replaces #main wholesale but leaves the topbar intact).
+document.getElementById('signOutBtn')?.addEventListener('click', async () => {
+  try { await supabase.auth.signOut(); } catch {}
+  try {
+    localStorage.removeItem('kaya.onboarded.v1');
+    localStorage.removeItem('kaya.session');        // patient session if any
+    localStorage.removeItem('kaya.anon_session_id'); // telemetry session id
+  } catch {}
+  window.location.replace('/');
+});
 
 // Gate 1: Supabase auth.
 {
