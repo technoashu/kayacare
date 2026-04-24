@@ -24,9 +24,13 @@
 -- can eyeball drop-off at a glance.
 -- =====================================================================
 
--- 1) Whitelist column + partial index
+-- 1) Whitelist + defensively ensure voice_minutes_used exists too
+--    (the signup_metrics view below references voice_minutes_used, which is
+--    normally created by 2026-04-25-add-minutes-meter.sql. Repeating the
+--    alter here makes this migration safe to run out of order.)
 alter table public.users
-  add column if not exists whitelisted_at timestamptz;
+  add column if not exists whitelisted_at     timestamptz,
+  add column if not exists voice_minutes_used numeric(10,2) not null default 0;
 
 create index if not exists users_whitelisted_idx
   on public.users (whitelisted_at)
