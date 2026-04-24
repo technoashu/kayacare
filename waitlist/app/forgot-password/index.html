@@ -310,6 +310,45 @@ async function checkWhitelisted(userId) {
 
 let supabase = null;
 let currentEmail = '';
+let isRecoveryMode = false;  // true when user arrived via email recovery link
+
+// When the recovery link is clicked, Supabase redirects here with a URL hash
+// like #access_token=…&type=recovery&…  The JS client auto-processes it and
+// establishes a session. We detect that state and skip the OTP step — user
+// is already verified, they just need to pick a new password.
+function detectRecoveryFromHash() {
+  try {
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    return hash.get('type') === 'recovery';
+  } catch { return false; }
+}
+
+// Show step 2 in "recovery link" mode: hide the OTP field + email-prompt
+// copy, rename the lede, adjust the button text. User just sets a password.
+function enterRecoveryLinkStep2() {
+  isRecoveryMode = true;
+  emailForm.style.display = 'none';
+  resetForm.style.display = 'block';
+
+  // Update the page-level title + lede to match the moment (skip the "we'll
+  // email you a code" language since the user already clicked the code link).
+  if (titleEl) titleEl.innerHTML = 'Set a <em>new password</em>.';
+  if (ledeEl)  ledeEl.textContent = 'You\'re verified. Pick a new password to finish signing in.';
+
+  // Hide the inner "Enter the code we sent to X" prompt on the step-2 form
+  const innerLede = resetForm.querySelector('.lede');
+  if (innerLede) innerLede.style.display = 'none';
+
+  // Hide the OTP field + its label — no code needed, link already verified
+  const otpField = codeEl.closest('.field');
+  if (otpField) otpField.style.display = 'none';
+
+  // Hide the resend / change-email alt row — not applicable in link mode
+  const altRow = resetForm.querySelector('.alt-row');
+  if (altRow) altRow.style.display = 'none';
+
+  pwEl.focus();
+}
 
 // ---------- bootstrap ----------
 try {
@@ -319,11 +358,17 @@ try {
     auth: { persistSession: true, autoRefreshToken: true },
   });
 
-  // If already signed in: same whitelist gate as the signin page — approved
-  // users go to /app/, everyone else sees the waitlist blocker (not the reset
-  // form, since "reset" after the fact doesn't change their access state).
+  const recoveryFromLink = detectRecoveryFromHash();
   const { data: { session } } = await supabase.auth.getSession();
-  if (session) {
+
+  if (recoveryFromLink) {
+    // User clicked the link in a recovery email — the SDK has already built
+    // a session from the URL hash. Jump straight to "set new password".
+    enterRecoveryLinkStep2();
+    document.body.classList.add('ready');
+  } else if (session) {
+    // Not a recovery context — this is a normal signed-in visit.
+    // Whitelist gate like the signin page.
     const whitelisted = await checkWhitelisted(session.user.id);
     if (whitelisted) {
       window.location.replace('/app/');
@@ -334,6 +379,15 @@ try {
   } else {
     document.body.classList.add('ready');
   }
+
+  // Belt-and-braces: Supabase fires PASSWORD_RECOVERY on auth state change
+  // when the hash processing completes. If hash parse missed it (edge case),
+  // this catches up.
+  supabase.auth.onAuthStateChange((event) => {
+    if (event === 'PASSWORD_RECOVERY' && !isRecoveryMode) {
+      enterRecoveryLinkStep2();
+    }
+  });
 } catch (err) {
   console.error('[kaya] forgot-password bootstrap failed', err);
   document.body.classList.add('ready');
@@ -405,7 +459,9 @@ resetForm.addEventListener('submit', async (e) => {
   const pw    = pwEl.value;
   const pw2   = pw2El.value;
 
-  if (!/^\d{6}$/.test(token)) {
+  // OTP is only required in the "typed the code manually" flow. In recovery-link
+  // mode, the session is already established from the URL hash.
+  if (!isRecoveryMode && !/^\d{6}$/.test(token)) {
     showMsg('The code is 6 digits. Check your email again.', 'error');
     return;
   }
@@ -423,24 +479,27 @@ resetForm.addEventListener('submit', async (e) => {
   [codeEl, pwEl, pw2El].forEach(el => el.disabled = true);
 
   try {
-    // Verify the recovery OTP — this establishes a short-lived session authorised to change pw.
-    const { error: verifyErr } = await supabase.auth.verifyOtp({
-      email: currentEmail,
-      token,
-      type: 'recovery',
-    });
-    if (verifyErr) {
-      const code = (verifyErr.code || '').toString();
-      let userMsg = verifyErr.message || 'Couldn\'t verify that code.';
-      const rateMsg = mapRateLimitMsg(code);
-      if (rateMsg) {
-        userMsg = rateMsg;
-      } else if (code === 'otp_expired') {
-        userMsg = 'That code is wrong or expired. Try "Resend code" below.';
+    if (!isRecoveryMode) {
+      // Verify the recovery OTP — this establishes a short-lived session authorised to change pw.
+      const { error: verifyErr } = await supabase.auth.verifyOtp({
+        email: currentEmail,
+        token,
+        type: 'recovery',
+      });
+      if (verifyErr) {
+        const code = (verifyErr.code || '').toString();
+        let userMsg = verifyErr.message || 'Couldn\'t verify that code.';
+        const rateMsg = mapRateLimitMsg(code);
+        if (rateMsg) {
+          userMsg = rateMsg;
+        } else if (code === 'otp_expired') {
+          userMsg = 'That code is wrong or expired. Try "Resend code" below.';
+        }
+        showMsg(userMsg, 'error');
+        return;
       }
-      showMsg(userMsg, 'error');
-      return;
     }
+    // In recovery-link mode we skip straight to updateUser — the session already exists.
 
     // Now update the password.
     const { error: updateErr } = await supabase.auth.updateUser({ password: pw });
