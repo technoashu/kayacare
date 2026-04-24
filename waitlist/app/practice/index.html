@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaya — practice</title>
+<meta name="description" content="Practice understanding what German patients and colleagues are saying — medical and caregiver context.">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta name="theme-color" content="#EEE9DF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --jakarta: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --bg-page: #EEE9DF;
+    --bg-card: #FBFAF5;
+    --bg-alt: #F5F0E6;
+    --ink: #2A2A28;
+    --ink-mute: #8E8676;
+    --ink-soft: #5A4E42;
+    --sage: #6E8E63;
+    --sage-deep: #4C6445;
+    --sage-soft: rgba(154,172,146,0.16);
+    --coral: #E89179;
+    --coral-deep: #B8644A;
+    --coral-soft: rgba(232,145,121,0.14);
+    --warn: #A67A3F;
+    --warn-soft: rgba(232,180,120,0.22);
+    --line: rgba(42,42,40,0.08);
+    --line-strong: rgba(42,42,40,0.18);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--jakarta);
+    background: var(--bg-page);
+    color: var(--ink);
+    line-height: 1.5;
+    min-height: 100vh;
+    padding: 20px 16px 60px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .container { max-width: 500px; margin: 0 auto; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 22px;
+  }
+  .brand {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-weight: 800; font-size: 19px; letter-spacing: -0.02em;
+    color: var(--ink); text-decoration: none;
+  }
+  .brand .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--sage);
+    box-shadow: 0 0 0 3px var(--sage-soft);
+  }
+  .pill-tag {
+    font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700;
+    padding: 4px 10px; border-radius: 999px;
+    background: var(--coral-soft); color: var(--coral-deep);
+  }
+  .session-banner {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    margin-bottom: 14px;
+    font-size: 13px;
+  }
+  .session-banner--active {
+    background: var(--sage-soft);
+    border: 1px solid var(--sage);
+    color: var(--sage-deep);
+  }
+  .session-banner--inactive {
+    background: var(--bg-card);
+    border: 1px dashed var(--line-strong);
+    color: var(--ink-mute);
+  }
+  .session-banner__icon {
+    width: 28px; height: 28px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%;
+  }
+  .session-banner--active   .session-banner__icon { background: var(--sage); color: var(--bg-card); }
+  .session-banner--inactive .session-banner__icon { background: rgba(42,42,40,0.05); color: var(--ink-mute); }
+  .session-banner__icon svg { width: 13px; height: 13px; }
+  .session-banner__main { flex: 1; line-height: 1.35; }
+  .session-banner__label { font-weight: 700; font-size: 13px; letter-spacing: -0.005em; }
+  .session-banner__sub   { font-size: 11.5px; opacity: 0.82; margin-top: 1px; letter-spacing: 0.02em; }
+  .session-banner__timer { font-variant-numeric: tabular-nums; }
+  .session-banner__cta {
+    padding: 7px 12px;
+    font-family: var(--jakarta);
+    font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+    border: none; border-radius: 8px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background 0.15s, color 0.15s;
+  }
+  .session-banner--active   .session-banner__cta { background: var(--sage-deep); color: var(--bg-card); }
+  .session-banner--active   .session-banner__cta:hover { background: var(--ink); }
+  .session-banner--inactive .session-banner__cta { background: var(--sage); color: var(--bg-card); }
+  .session-banner--inactive .session-banner__cta:hover { background: var(--sage-deep); }
+
+  .mode-nav {
+    display: inline-flex;
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 20px;
+    font-size: 13px;
+    gap: 2px;
+  }
+  .mode-nav a {
+    padding: 8px 14px;
+    color: var(--ink-soft);
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    border-radius: 8px;
+    text-decoration: none;
+  }
+  .mode-nav a.active {
+    background: var(--sage);
+    color: var(--bg-card);
+  }
+
+  h1 {
+    font-size: clamp(22px, 4.6vw, 28px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    margin-bottom: 6px;
+  }
+  h1 em { font-style: italic; font-weight: 500; color: var(--sage-deep); }
+  .lede { font-size: 14px; color: var(--ink-soft); margin-bottom: 22px; max-width: 420px; }
+
+  .progress-bar {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    height: 8px;
+    margin-bottom: 18px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--sage);
+    transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .progress-label {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; color: var(--ink-mute);
+    margin-bottom: 10px;
+    letter-spacing: 0.02em;
+  }
+  .cat-badge {
+    font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700;
+    padding: 3px 9px; border-radius: 99px;
+    background: var(--sage-soft); color: var(--sage-deep);
+  }
+
+  .drill-card {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 24px 22px;
+    margin-bottom: 16px;
+  }
+  .prompt-title {
+    font-size: 13px; color: var(--ink-mute);
+    margin-bottom: 14px;
+    letter-spacing: 0.01em;
+  }
+  .play-btn {
+    width: 100%;
+    padding: 18px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+    background: var(--sage);
+    color: var(--bg-card);
+    font-family: var(--jakarta);
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: -0.005em;
+    border: none;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.15s;
+  }
+  .play-btn:hover { background: var(--sage-deep); transform: translateY(-1px); }
+  .play-btn svg { width: 22px; height: 22px; }
+  .play-btn[data-state="playing"] {
+    background: var(--sage-deep);
+    animation: play-pulse 1.2s ease-out infinite;
+  }
+  @keyframes play-pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(76,100,69,0.35); }
+    100% { box-shadow: 0 0 0 14px rgba(76,100,69,0); }
+  }
+  .replay-hint {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--ink-mute);
+    text-align: center;
+  }
+
+  .answer-block { margin-top: 20px; }
+  .answer-label {
+    font-size: 13px;
+    color: var(--ink-soft);
+    margin-bottom: 8px;
+    font-weight: 500;
+  }
+  textarea.guess {
+    width: 100%;
+    min-height: 80px;
+    padding: 13px 15px;
+    background: var(--bg-page);
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    font-family: var(--jakarta);
+    font-size: 15px;
+    line-height: 1.45;
+    resize: vertical;
+    color: var(--ink);
+    transition: border-color 0.15s;
+  }
+  textarea.guess:focus {
+    outline: none;
+    border-color: var(--sage);
+  }
+  textarea.guess::placeholder { color: var(--ink-mute); opacity: 0.6; }
+  .action-row {
+    display: flex; gap: 8px;
+    margin-top: 12px;
+  }
+  .action-row .mic-btn-sm {
+    padding: 11px 14px;
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--bg-page);
+    color: var(--ink-soft);
+    font-family: var(--jakarta);
+    font-weight: 600;
+    font-size: 13px;
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .action-row .mic-btn-sm:hover { background: var(--sage-soft); color: var(--sage-deep); border-color: var(--sage); }
+  .action-row .mic-btn-sm[data-state="recording"] {
+    background: var(--coral-deep); color: var(--bg-card); border-color: var(--coral-deep);
+    animation: mic-pulse 1.2s ease-out infinite;
+  }
+  @keyframes mic-pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(184,100,74,0.4); }
+    100% { box-shadow: 0 0 0 12px rgba(184,100,74,0); }
+  }
+  .action-row .mic-btn-sm svg { width: 15px; height: 15px; }
+  .action-row .submit-btn {
+    flex: 1;
+    padding: 11px 14px;
+    background: var(--sage);
+    color: var(--bg-card);
+    font-family: var(--jakarta);
+    font-weight: 600;
+    font-size: 14px;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .action-row .submit-btn:hover { background: var(--sage-deep); }
+  .action-row .submit-btn:disabled { opacity: 0.55; cursor: wait; }
+  .skip-btn {
+    margin-top: 8px;
+    width: 100%;
+    padding: 10px;
+    background: transparent;
+    color: var(--ink-mute);
+    font-family: var(--jakarta);
+    font-weight: 500;
+    font-size: 13px;
+    border: none;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+  }
+  .skip-btn:hover { color: var(--ink-soft); text-decoration-color: var(--ink-mute); }
+
+  .result-card {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--sage);
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-bottom: 12px;
+    animation: rise 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .result-card.correct { border-left-color: var(--sage); }
+  .result-card.close   { border-left-color: var(--warn); }
+  .result-card.partial { border-left-color: var(--warn); }
+  .result-card.wrong   { border-left-color: var(--coral-deep); }
+  .result-verdict {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .verdict-label {
+    font-size: 14px; font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  .result-card.correct .verdict-label { color: var(--sage-deep); }
+  .result-card.close   .verdict-label { color: var(--warn); }
+  .result-card.partial .verdict-label { color: var(--warn); }
+  .result-card.wrong   .verdict-label { color: var(--coral-deep); }
+  .score {
+    font-size: 22px; font-weight: 700;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+  }
+  .score .of { font-size: 13px; color: var(--ink-mute); font-weight: 500; }
+
+  .reference {
+    padding: 10px 12px;
+    background: var(--bg-alt);
+    border-radius: 10px;
+    margin-bottom: 12px;
+    font-size: 14px;
+  }
+  .reference .label {
+    font-size: 11px; color: var(--ink-mute);
+    letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700;
+    display: block; margin-bottom: 4px;
+  }
+  .reference .text { color: var(--ink); font-weight: 500; }
+
+  .feedback-list { list-style: none; padding: 0; margin: 8px 0; }
+  .feedback-list li {
+    font-size: 13.5px;
+    padding: 4px 0 4px 22px;
+    position: relative;
+    color: var(--ink-soft);
+    line-height: 1.45;
+  }
+  .feedback-list li::before {
+    position: absolute;
+    left: 0; top: 4px;
+    width: 16px; height: 16px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+    border-radius: 50%;
+  }
+  .feedback-list li.got::before {
+    content: '✓';
+    background: var(--sage-soft); color: var(--sage-deep);
+  }
+  .feedback-list li.missed::before {
+    content: '×';
+    background: var(--coral-soft); color: var(--coral-deep);
+  }
+  .tip {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    font-size: 13px; color: var(--ink-mute); line-height: 1.5;
+  }
+  .tip b { color: var(--ink-soft); font-weight: 700; letter-spacing: 0.04em; }
+
+  .next-btn {
+    width: 100%;
+    margin-top: 8px;
+    padding: 13px;
+    background: var(--ink);
+    color: var(--bg-card);
+    font-family: var(--jakarta);
+    font-weight: 600;
+    font-size: 14px;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .next-btn:hover { background: var(--sage-deep); }
+
+  .status {
+    text-align: center;
+    padding: 20px;
+    color: var(--ink-mute);
+    font-size: 13px;
+  }
+  .status.error { color: var(--coral-deep); }
+
+  .summary-card {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 32px 24px;
+    text-align: center;
+    margin-bottom: 16px;
+    animation: rise 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .summary-card .score-huge {
+    font-size: 52px; font-weight: 700;
+    color: var(--sage-deep);
+    letter-spacing: -0.03em;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .summary-card .score-huge .of { font-size: 22px; color: var(--ink-mute); font-weight: 500; }
+  .summary-card .score-line { font-size: 14px; color: var(--ink-soft); margin-bottom: 18px; }
+  .summary-card .restart {
+    padding: 11px 22px;
+    background: var(--sage);
+    color: var(--bg-card);
+    font-family: var(--jakarta);
+    font-weight: 600;
+    font-size: 14px;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .summary-card .restart:hover { background: var(--sage-deep); }
+
+  .footer-note {
+    margin-top: 36px;
+    font-size: 12px;
+    color: var(--ink-mute);
+    text-align: center;
+    line-height: 1.55;
+  }
+  .footer-note a { color: var(--ink-soft); text-decoration: underline; text-decoration-color: var(--line-strong); }
+
+  /* Hide until auth check completes — avoids flash of protected content */
+  body { visibility: hidden; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="topbar">
+    <a href="/" class="brand"><span class="dot"></span>Kaya</a>
+    <span class="pill-tag">Early POC</span>
+  </div>
+
+  <nav class="mode-nav" aria-label="Mode">
+    <a href="/app/">Translate</a>
+    <a href="/app/practice/" class="active">Practice</a>
+  </nav>
+
+  <h1>Practice <em>understanding</em> German.</h1>
+  <p class="lede">Listen to a phrase. Say or type what you think it means. Kaya scores how close you got and shows what you missed.</p>
+
+  <div class="progress-label">
+    <span id="progressText">Card 1 of 20</span>
+    <span class="cat-badge" id="catBadge">Handover</span>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:5%"></div></div>
+
+  <div id="drillRoot"></div>
+
+  <p class="footer-note">
+    <a href="/app/">← Translator</a> &nbsp;·&nbsp; <a href="/">Home</a>
+  </p>
+</div>
+
+<script type="module">
+import { PRACTICE_PHRASES } from './phrases.js';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+// ============================================================
+// Gate 1 — must be signed in
+// ============================================================
+const cfg = await fetch('/api/config').then(r => r.json());
+const supabase = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
+  auth: { persistSession: true, autoRefreshToken: true },
+});
+const { data: { session: authSession } } = await supabase.auth.getSession();
+if (!authSession) {
+  window.location.replace('/app/signin/');
+  throw new Error('redirecting to signin');
+}
+window.kayaAuth = { supabase, accessToken: authSession.access_token, userEmail: authSession.user?.email };
+
+// ============================================================
+// Gate 2 — must be onboarded. Cached in localStorage to skip the round-trip.
+// ============================================================
+const ONBOARD_CACHE_KEY = 'kaya.onboarded.v1';
+const cached = (() => { try { return JSON.parse(localStorage.getItem(ONBOARD_CACHE_KEY) || 'null'); } catch { return null; } })();
+if (!(cached && cached.user === authSession.user.id && cached.at)) {
+  try {
+    const { data: profile } = await supabase
+      .from('users')
+      .select('onboarded_at, display_name')
+      .eq('auth_user_id', authSession.user.id)
+      .maybeSingle();
+    if (!profile?.onboarded_at) {
+      window.location.replace('/app/onboarding/');
+      throw new Error('redirecting to onboarding');
+    }
+    try {
+      localStorage.setItem(ONBOARD_CACHE_KEY, JSON.stringify({
+        user: authSession.user.id,
+        name: profile.display_name || '',
+        at:   profile.onboarded_at,
+      }));
+    } catch { /* ignore */ }
+  } catch (err) {
+    if (err?.message === 'redirecting to onboarding') throw err;
+    console.warn('[kaya] onboarded check failed, continuing', err?.message);
+  }
+}
+
+document.body.style.visibility = 'visible';
+
+const root          = document.getElementById('drillRoot');
+const progressText  = document.getElementById('progressText');
+const progressFill  = document.getElementById('progressFill');
+const catBadge      = document.getElementById('catBadge');
+
+// ========== State ==========
+let idx = 0;
+const scores = []; // { id, score, verdict }
+const TOTAL  = PRACTICE_PHRASES.length;
+
+// ========== TTS (same picker as /app/) ==========
+const TTS_OK = typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined';
+let voicesCache = [];
+let currentUtterance = null;
+function refreshVoices() { if (TTS_OK) voicesCache = speechSynthesis.getVoices(); }
+if (TTS_OK) {
+  refreshVoices();
+  speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+}
+function pickVoice(langCode) {
+  if (!voicesCache.length) return null;
+  const exact = voicesCache.filter(v => v.lang.toLowerCase().startsWith(langCode));
+  if (!exact.length) return null;
+  const tiers = [
+    v => /\b(premium|enhanced|siri)\b/i.test(v.name),
+    v => /natural|neural/i.test(v.name),
+    v => /google/i.test(v.name) && !v.localService,
+    v => !v.localService,
+    v => /samantha|daniel|anna|markus|karen|fiona|moira|yelda|alex|petra/i.test(v.name),
+    v => v.default,
+  ];
+  for (const test of tiers) { const m = exact.find(test); if (m) return m; }
+  return exact[0];
+}
+function speak(text, langCode, onDone) {
+  if (!TTS_OK || !text) { onDone?.(); return; }
+  stopSpeaking();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang  = langCode === 'de' ? 'de-DE' : 'en-US';
+  u.rate  = 0.92;     // slightly slower for learners
+  u.pitch = 1.0;
+  const v = pickVoice(langCode);
+  if (v) u.voice = v;
+  u.onend   = () => { currentUtterance = null; onDone?.(); };
+  u.onerror = () => { currentUtterance = null; onDone?.(); };
+  currentUtterance = u;
+  speechSynthesis.speak(u);
+}
+function stopSpeaking() {
+  if (!TTS_OK) return;
+  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+  currentUtterance = null;
+}
+
+// ========== Mic (reuses /api/transcribe) ==========
+let mediaStream = null;
+let mediaRecorder = null;
+let audioChunks = [];
+let audioMime = 'audio/webm';
+let isRecording = false;
+async function startRecording(onText, onError) {
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const options = {};
+    if (MediaRecorder.isTypeSupported?.('audio/webm;codecs=opus')) options.mimeType = 'audio/webm;codecs=opus';
+    else if (MediaRecorder.isTypeSupported?.('audio/mp4'))         options.mimeType = 'audio/mp4';
+    mediaRecorder = new MediaRecorder(mediaStream, options);
+    audioChunks = [];
+    audioMime = mediaRecorder.mimeType || 'audio/webm';
+    mediaRecorder.ondataavailable = (e) => { if (e.data.size) audioChunks.push(e.data); };
+    mediaRecorder.onstop = async () => {
+      try {
+        if (!audioChunks.length) { onError?.('No audio captured.'); return; }
+        const blob = new Blob(audioChunks, { type: audioMime });
+        const res = await fetch('/api/transcribe', {
+          method: 'POST',
+          headers: { 'content-type': blob.type || 'audio/webm' },
+          body: blob,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) { onError?.("Couldn't transcribe. Try again."); return; }
+        onText?.((data.text || '').trim());
+      } catch (err) { onError?.("Couldn't reach the server."); }
+    };
+    mediaRecorder.start();
+    isRecording = true;
+  } catch (err) {
+    onError?.(err.name === 'NotAllowedError' ? 'Microphone access was denied.' : "Couldn't start recording.");
+  }
+}
+function stopRecording() {
+  if (!isRecording) return;
+  isRecording = false;
+  try { mediaRecorder.stop(); } catch (_) {}
+  mediaStream?.getTracks().forEach(t => t.stop());
+}
+
+// ========== Rendering ==========
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+
+function renderDrill() {
+  if (idx >= TOTAL) { renderSummary(); return; }
+  const p = PRACTICE_PHRASES[idx];
+  progressText.textContent = `Card ${idx + 1} of ${TOTAL}`;
+  catBadge.textContent     = p.category;
+  progressFill.style.width = `${((idx + 1) / TOTAL) * 100}%`;
+
+  root.innerHTML = `
+    <div class="drill-card">
+      <div class="prompt-title">Tap play. Listen carefully — the phrase will be spoken in German.</div>
+      <button type="button" class="play-btn" id="playBtn" data-state="idle">
+        <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        <span id="playLabel">Play phrase</span>
+      </button>
+      <div class="replay-hint" id="replayHint" style="visibility:hidden">Tap again to replay</div>
+
+      <div class="answer-block">
+        <div class="answer-label">What do you think it means?</div>
+        <textarea class="guess" id="guessEl" placeholder="Type your best guess in English, or use the mic."></textarea>
+        <div class="action-row">
+          <button type="button" class="mic-btn-sm" id="micBtnSm" data-state="idle" aria-label="Speak your guess">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+            <span id="micLabelSm">Speak</span>
+          </button>
+          <button type="button" class="submit-btn" id="submitBtn">Check my answer</button>
+        </div>
+        <button type="button" class="skip-btn" id="skipBtn">I don't know — skip</button>
+      </div>
+    </div>
+  `;
+
+  const playBtn    = document.getElementById('playBtn');
+  const playLabel  = document.getElementById('playLabel');
+  const replayHint = document.getElementById('replayHint');
+  const guessEl    = document.getElementById('guessEl');
+  const micBtnSm   = document.getElementById('micBtnSm');
+  const micLabelSm = document.getElementById('micLabelSm');
+  const submitBtn  = document.getElementById('submitBtn');
+  const skipBtn    = document.getElementById('skipBtn');
+
+  playBtn.addEventListener('click', () => {
+    if (playBtn.dataset.state === 'playing') { stopSpeaking(); playBtn.dataset.state = 'idle'; playLabel.textContent = 'Play phrase'; return; }
+    playBtn.dataset.state = 'playing';
+    playLabel.textContent = 'Playing…';
+    replayHint.style.visibility = 'visible';
+    speak(p.de, 'de', () => { playBtn.dataset.state = 'idle'; playLabel.textContent = 'Play again'; });
+  });
+
+  micBtnSm.addEventListener('click', async () => {
+    if (isRecording) { stopRecording(); micBtnSm.dataset.state = 'transcribing'; micLabelSm.textContent = '…'; return; }
+    micBtnSm.dataset.state = 'recording';
+    micLabelSm.textContent = 'Stop';
+    await startRecording(
+      (text) => {
+        micBtnSm.dataset.state = 'idle'; micLabelSm.textContent = 'Speak';
+        if (text) {
+          guessEl.value = guessEl.value ? (guessEl.value + ' ' + text).trim() : text;
+        }
+      },
+      (errMsg) => {
+        micBtnSm.dataset.state = 'idle'; micLabelSm.textContent = 'Speak';
+        root.insertAdjacentHTML('beforeend', `<div class="status error">${escapeHtml(errMsg)}</div>`);
+      }
+    );
+  });
+
+  submitBtn.addEventListener('click', () => submitGuess(p, guessEl.value.trim(), submitBtn));
+  guessEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submitBtn.click(); }
+  });
+  skipBtn.addEventListener('click', () => {
+    stopSpeaking(); stopRecording();
+    scores.push({ id: p.id, score: 0, verdict: 'skipped' });
+    idx++; renderDrill();
+  });
+
+  // Autoplay on first card for a gentler onboarding. Subsequent cards require
+  // a tap — keeps control with the user and avoids iOS autoplay blocks.
+  if (idx === 0) {
+    setTimeout(() => playBtn.click(), 400);
+  }
+}
+
+async function submitGuess(phrase, guess, submitBtn) {
+  if (!guess) { return; }
+  stopSpeaking(); stopRecording();
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Checking…';
+
+  try {
+    const res = await fetch('/api/practice-score', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ referenceEn: phrase.en, learnerGuess: guess }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      // Fallback: show ref + user guess without a score. Don't block progress.
+      renderResult(phrase, guess, {
+        score: null,
+        verdict: 'unscored',
+        got: [],
+        missed: [],
+        tip_extra: "Couldn't reach the scorer, but here's what the phrase means.",
+      });
+      return;
+    }
+    scores.push({ id: phrase.id, score: data.score, verdict: data.verdict });
+    renderResult(phrase, guess, data);
+  } catch (err) {
+    renderResult(phrase, guess, {
+      score: null,
+      verdict: 'unscored',
+      got: [],
+      missed: [],
+      tip_extra: "Couldn't reach the scorer — check your connection.",
+    });
+  }
+}
+
+function verdictLabel(v, score) {
+  if (v === 'correct')  return 'Got it.';
+  if (v === 'close')    return 'Close — one detail missed.';
+  if (v === 'partial')  return 'Partial — you got the gist.';
+  if (v === 'wrong')    return 'Not quite.';
+  if (v === 'unscored') return 'Unscored.';
+  return score >= 70 ? 'Close.' : 'Not quite.';
+}
+
+function renderResult(phrase, guess, result) {
+  const verdictClass = ['correct', 'close', 'partial', 'wrong'].includes(result.verdict) ? result.verdict : 'partial';
+
+  const gotList = (result.got || []).map(t => `<li class="got">${escapeHtml(t)}</li>`).join('');
+  const missedList = (result.missed || []).map(t => `<li class="missed">${escapeHtml(t)}</li>`).join('');
+
+  root.innerHTML = `
+    <div class="result-card ${verdictClass}">
+      <div class="result-verdict">
+        <div class="verdict-label">${escapeHtml(verdictLabel(result.verdict, result.score))}</div>
+        ${result.score != null ? `<div class="score">${result.score}<span class="of"> / 100</span></div>` : ''}
+      </div>
+      <div class="reference">
+        <span class="label">Means</span>
+        <span class="text">${escapeHtml(phrase.en)}</span>
+      </div>
+      ${(gotList || missedList) ? `<ul class="feedback-list">${gotList}${missedList}</ul>` : ''}
+      ${(phrase.tip || result.tip_extra) ? `<div class="tip"><b>TIP</b> — ${escapeHtml(result.tip_extra || phrase.tip)}</div>` : ''}
+    </div>
+    <button type="button" class="next-btn" id="nextBtn">${idx + 1 >= TOTAL ? 'See my score →' : 'Next phrase →'}</button>
+  `;
+
+  document.getElementById('nextBtn').addEventListener('click', () => {
+    idx++; renderDrill();
+  });
+}
+
+function renderSummary() {
+  const scored = scores.filter(s => s.verdict !== 'skipped' && s.score != null);
+  const total  = scored.reduce((a, s) => a + s.score, 0);
+  const avg    = scored.length ? Math.round(total / scored.length) : 0;
+  const correct = scored.filter(s => s.score >= 70).length;
+
+  let line;
+  if (avg >= 85)      line = `Excellent — you understood ${correct} of ${scored.length} at or above 70.`;
+  else if (avg >= 70) line = `Solid — ${correct} of ${scored.length} above 70. Keep the medical vocab drill going.`;
+  else if (avg >= 50) line = `Not bad — ${correct} of ${scored.length} above 70. The medical vocab is the high-value drill.`;
+  else                line = `Early days — ${correct} of ${scored.length} above 70. Run the session again and you'll see names stick.`;
+
+  progressFill.style.width = '100%';
+  progressText.textContent = `Session complete`;
+  catBadge.textContent = 'Summary';
+
+  root.innerHTML = `
+    <div class="summary-card">
+      <div class="score-huge">${avg}<span class="of"> / 100</span></div>
+      <div class="score-line">${escapeHtml(line)}</div>
+      <button type="button" class="restart" id="restartBtn">Start a new session</button>
+    </div>
+  `;
+  document.getElementById('restartBtn').addEventListener('click', () => {
+    idx = 0; scores.length = 0;
+    renderDrill();
+  });
+}
+
+// Stop any in-flight speech when the user navigates away.
+window.addEventListener('pagehide', () => { stopSpeaking(); stopRecording(); });
+
+renderDrill();
+</script>
+
+</body>
+</html>

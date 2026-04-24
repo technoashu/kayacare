@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaya — sign in</title>
+<meta name="description" content="Sign in to Kaya with a one-time code sent to your email.">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta name="theme-color" content="#EEE9DF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --jakarta: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --bg-page: #EEE9DF; --bg-card: #FBFAF5; --bg-alt: #F5F0E6;
+    --ink: #2A2A28; --ink-mute: #8E8676; --ink-soft: #5A4E42;
+    --sage: #6E8E63; --sage-deep: #4C6445; --sage-soft: rgba(154,172,146,0.16);
+    --coral: #E89179; --coral-deep: #B8644A; --coral-soft: rgba(232,145,121,0.14);
+    --warn: #A67A3F; --warn-soft: rgba(232,180,120,0.22);
+    --line: rgba(42,42,40,0.08); --line-strong: rgba(42,42,40,0.18);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--jakarta);
+    background: var(--bg-page);
+    color: var(--ink);
+    line-height: 1.55;
+    min-height: 100vh;
+    padding: 20px 16px 60px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .container { max-width: 460px; margin: 0 auto; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; color: var(--ink); text-decoration: none; letter-spacing: -0.02em; }
+  .brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--sage); box-shadow: 0 0 0 3px var(--sage-soft); }
+  .pill-tag { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--coral-soft); color: var(--coral-deep); }
+
+  h1 {
+    font-size: clamp(24px, 5vw, 30px);
+    font-weight: 700; letter-spacing: -0.02em; line-height: 1.15;
+    margin-bottom: 8px;
+  }
+  h1 em { font-style: italic; font-weight: 500; color: var(--sage-deep); }
+  .lede { font-size: 14.5px; color: var(--ink-soft); margin-bottom: 26px; max-width: 400px; }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 26px 22px;
+  }
+
+  .field { display: block; margin-bottom: 16px; }
+  .field label {
+    display: block; font-size: 13px; font-weight: 600;
+    color: var(--ink); margin-bottom: 8px;
+    letter-spacing: -0.005em;
+  }
+  .field input {
+    width: 100%;
+    padding: 13px 14px;
+    font-family: var(--jakarta);
+    font-size: 16px;
+    background: var(--bg-page);
+    color: var(--ink);
+    border: 1px solid var(--line-strong);
+    border-radius: 11px;
+    transition: border-color 0.15s;
+  }
+  .field input:focus { outline: none; border-color: var(--sage); }
+  .field input:disabled { opacity: 0.55; cursor: wait; }
+  .field input::placeholder { color: var(--ink-mute); opacity: 0.65; }
+  .field .hint { display: block; font-size: 12px; color: var(--ink-mute); margin-top: 6px; line-height: 1.45; }
+
+  /* Code input — larger, monospace-ish, tracks wide */
+  .code-input {
+    letter-spacing: 0.32em;
+    text-align: center;
+    font-size: 22px !important;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 100%;
+    padding: 13px 18px;
+    font-family: var(--jakarta);
+    font-size: 15px; font-weight: 700;
+    color: var(--bg-card); background: var(--sage-deep);
+    border: none; border-radius: 11px;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.12s;
+    letter-spacing: -0.005em;
+  }
+  .btn:hover:not(:disabled) { background: var(--ink); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.55; cursor: wait; }
+
+  .link-btn {
+    background: none; border: none; padding: 0;
+    color: var(--sage-deep); font-family: var(--jakarta);
+    font-size: 13.5px; font-weight: 600;
+    cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+  }
+  .link-btn:hover { color: var(--ink); }
+  .link-btn:disabled { opacity: 0.5; cursor: wait; text-decoration: none; }
+
+  .alt-row {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 16px; font-size: 13px; color: var(--ink-mute);
+  }
+
+  .msg {
+    padding: 11px 14px;
+    border-radius: 10px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    margin-bottom: 14px;
+  }
+  .msg--info  { background: var(--sage-soft);  color: var(--sage-deep); border: 1px solid rgba(110,142,99,0.2); }
+  .msg--error { background: var(--coral-soft); color: var(--coral-deep); border: 1px solid rgba(184,100,74,0.2); }
+  .msg--hidden { display: none; }
+
+  .footer-note { font-size: 12px; color: var(--ink-mute); margin-top: 22px; text-align: center; }
+  .footer-note a { color: var(--ink-soft); text-decoration: underline; text-underline-offset: 2px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="topbar">
+    <a href="/" class="brand"><span class="dot"></span>Kaya</a>
+    <span class="pill-tag">Early POC</span>
+  </div>
+
+  <h1>Sign in to <em>Kaya</em>.</h1>
+  <p class="lede">We'll email you a 6-digit code. No password, no account setup. One field, one tap.</p>
+
+  <div class="card">
+    <div id="msg" class="msg msg--hidden" role="status" aria-live="polite"></div>
+
+    <!-- Step 1: Email -->
+    <form id="emailForm" novalidate>
+      <div class="field">
+        <label for="email">Your email</label>
+        <input id="email" type="email" autocomplete="email" inputmode="email"
+               placeholder="you@example.com" required>
+        <span class="hint">We'll send a 6-digit code. It expires in 1 hour.</span>
+      </div>
+      <button type="submit" class="btn" id="sendBtn">Send code</button>
+    </form>
+
+    <!-- Step 2: OTP code -->
+    <form id="codeForm" style="display:none" novalidate>
+      <div class="field">
+        <label for="code">Enter the 6-digit code</label>
+        <input id="code" type="text" autocomplete="one-time-code" inputmode="numeric"
+               pattern="[0-9]{6}" maxlength="6" class="code-input"
+               placeholder="000000" required>
+        <span class="hint">Check your inbox (and spam, if Supabase's default mail lands there).</span>
+      </div>
+      <button type="submit" class="btn" id="verifyBtn">Verify and sign in</button>
+      <div class="alt-row">
+        <button type="button" class="link-btn" id="resendBtn">Resend code</button>
+        <button type="button" class="link-btn" id="changeEmailBtn">Change email</button>
+      </div>
+    </form>
+  </div>
+
+  <p class="footer-note">
+    By signing in you agree to our <a href="/terms.html">terms</a> and <a href="/privacy.html">privacy policy</a>.
+  </p>
+</div>
+
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const emailForm = document.getElementById('emailForm');
+const codeForm  = document.getElementById('codeForm');
+const emailEl   = document.getElementById('email');
+const codeEl    = document.getElementById('code');
+const sendBtn   = document.getElementById('sendBtn');
+const verifyBtn = document.getElementById('verifyBtn');
+const resendBtn = document.getElementById('resendBtn');
+const changeBtn = document.getElementById('changeEmailBtn');
+const msgEl     = document.getElementById('msg');
+
+let supabase = null;
+let currentEmail = '';
+
+function showMsg(text, kind = 'info') {
+  msgEl.className = `msg msg--${kind}`;
+  msgEl.textContent = text;
+}
+function clearMsg() {
+  msgEl.className = 'msg msg--hidden';
+  msgEl.textContent = '';
+}
+
+// Bootstrap: fetch config, init Supabase, handle already-signed-in case.
+(async () => {
+  try {
+    const cfg = await fetch('/api/config').then(r => r.json());
+    if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) throw new Error('config_missing');
+    supabase = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
+      auth: { persistSession: true, autoRefreshToken: true },
+    });
+
+    // If already signed in, send straight to consent (or translator if patient session exists).
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session) {
+      redirectAfterSignin();
+      return;
+    }
+  } catch (err) {
+    console.error('[kaya] signin bootstrap failed', err);
+    showMsg("Can't reach the sign-in service right now. Reload and try again.", 'error');
+    sendBtn.disabled = true;
+  }
+})();
+
+function redirectAfterSignin() {
+  // If a patient session is already on file (localStorage), skip consent.
+  try {
+    const raw = localStorage.getItem('kaya.session.v1');
+    if (raw) {
+      window.location.replace('/app/');
+      return;
+    }
+  } catch (_) { /* ignore */ }
+  window.location.replace('/app/consent/');
+}
+
+// Step 1: send OTP
+emailForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  clearMsg();
+  const email = emailEl.value.trim().toLowerCase();
+  if (!email || !email.includes('@')) {
+    showMsg('Please enter a valid email.', 'error');
+    return;
+  }
+  sendBtn.disabled = true;
+  sendBtn.textContent = 'Sending…';
+  try {
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: {
+        shouldCreateUser: true,
+        // If the user clicks the link in the email instead of typing the code,
+        // send them back here — the SDK auto-processes the hash tokens on load.
+        emailRedirectTo: window.location.origin + '/app/signin/',
+      },
+    });
+    if (error) throw error;
+    currentEmail = email;
+    emailForm.style.display = 'none';
+    codeForm.style.display  = 'block';
+    showMsg(`Code sent to ${email}. It can take 30 seconds to arrive.`, 'info');
+    codeEl.focus();
+  } catch (err) {
+    console.error('[kaya] signInWithOtp failed', err);
+    const msg = err?.message || 'Could not send the code. Try again in a moment.';
+    showMsg(msg, 'error');
+  } finally {
+    sendBtn.disabled = false;
+    sendBtn.textContent = 'Send code';
+  }
+});
+
+// Step 2: verify OTP
+codeForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  clearMsg();
+  const token = codeEl.value.trim();
+  if (!/^\d{6}$/.test(token)) {
+    showMsg('The code is 6 digits. Check your email again.', 'error');
+    return;
+  }
+  verifyBtn.disabled = true;
+  verifyBtn.textContent = 'Verifying…';
+  try {
+    const { data, error } = await supabase.auth.verifyOtp({
+      email: currentEmail,
+      token,
+      type: 'email',
+    });
+    if (error) throw error;
+    if (!data?.session) throw new Error('no_session');
+    showMsg('Signed in. Redirecting…', 'info');
+    setTimeout(redirectAfterSignin, 400);
+  } catch (err) {
+    console.error('[kaya] verifyOtp failed', err);
+    const msg = err?.message?.includes('expired') || err?.message?.includes('invalid')
+      ? 'That code is wrong or expired. Try "Resend code" below.'
+      : (err?.message || 'Could not verify the code. Try again.');
+    showMsg(msg, 'error');
+  } finally {
+    verifyBtn.disabled = false;
+    verifyBtn.textContent = 'Verify and sign in';
+  }
+});
+
+// Resend
+resendBtn.addEventListener('click', async () => {
+  if (!currentEmail) return;
+  clearMsg();
+  resendBtn.disabled = true;
+  resendBtn.textContent = 'Sending…';
+  try {
+    const { error } = await supabase.auth.signInWithOtp({
+      email: currentEmail,
+      options: {
+        shouldCreateUser: true,
+        emailRedirectTo: window.location.origin + '/app/signin/',
+      },
+    });
+    if (error) throw error;
+    showMsg(`New code sent to ${currentEmail}.`, 'info');
+  } catch (err) {
+    console.error('[kaya] resend failed', err);
+    showMsg(err?.message || 'Could not resend. Try again in a moment.', 'error');
+  } finally {
+    resendBtn.disabled = false;
+    resendBtn.textContent = 'Resend code';
+  }
+});
+
+// Change email
+changeBtn.addEventListener('click', () => {
+  clearMsg();
+  codeForm.style.display  = 'none';
+  emailForm.style.display = 'block';
+  codeEl.value = '';
+  currentEmail = '';
+  emailEl.focus();
+});
+</script>
+
+</body>
+</html>

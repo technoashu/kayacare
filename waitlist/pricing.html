@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricing — Kaya</title>
+<meta name="description" content="Kaya pricing — free today, lock in lifetime access for €29 as a founding member before we launch the paid monthly plan.">
+<link rel="canonical" href="https://kayacare.app/pricing.html">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta name="theme-color" content="#EEE9DF">
+<meta property="og:title" content="Kaya — Pricing">
+<meta property="og:description" content="Lock in Kaya lifetime as a founding member. €29 one-time, before the paid plan launches.">
+<meta property="og:image" content="https://kayacare.app/og.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kayacare.app/pricing.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --jakarta: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --bg-page: #EEE9DF; --bg-card: #FBFAF5; --bg-alt: #F5F0E6;
+    --ink: #2A2A28; --ink-mute: #8E8676; --ink-soft: #5A4E42;
+    --sage: #6E8E63; --sage-deep: #4C6445; --sage-soft: rgba(154,172,146,0.16);
+    --coral: #E89179; --coral-deep: #B8644A; --coral-soft: rgba(232,145,121,0.14);
+    --warn: #A67A3F; --warn-soft: rgba(232,180,120,0.22);
+    --line: rgba(42,42,40,0.08); --line-strong: rgba(42,42,40,0.18);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { font-family: var(--jakarta); background: var(--bg-page); color: var(--ink); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  .container { width: min(960px, 92vw); margin: 0 auto; }
+  header.page-nav { padding: 22px 0; border-bottom: 1px solid var(--line); background: rgba(238,233,223,0.85); backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 20; }
+  .nav-inner { display: flex; justify-content: space-between; align-items: center; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-weight: 800; font-size: 20px; letter-spacing: -0.02em; }
+  .brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--sage); box-shadow: 0 0 0 3px var(--sage-soft); }
+  .back-link { font-size: 13.5px; font-weight: 600; color: var(--sage-deep); text-decoration: none; }
+  .back-link:hover { color: var(--ink); }
+  main { padding: 52px 0 72px; }
+
+  /* Hero */
+  .hero { text-align: center; max-width: 640px; margin: 0 auto 40px; }
+  .hero .eyebrow {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700;
+    padding: 5px 12px; border-radius: 99px;
+    background: var(--coral-soft); color: var(--coral-deep);
+    margin-bottom: 16px;
+  }
+  .hero .eyebrow::before {
+    content: ''; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--coral-deep);
+    animation: eye-pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes eye-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+  h1 { font-size: clamp(32px, 4.4vw, 48px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.06; margin-bottom: 14px; }
+  h1 em { font-style: italic; font-weight: 500; color: var(--sage-deep); }
+  .hero p.lede { font-size: 17px; line-height: 1.6; color: var(--ink-soft); }
+
+  /* Scarcity bar */
+  .scarcity {
+    max-width: 640px; margin: 0 auto 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px 18px;
+    display: flex; align-items: center; gap: 14px;
+    font-size: 13.5px; color: var(--ink-soft);
+  }
+  .sandbox-banner {
+    max-width: 640px; margin: 0 auto 48px;
+    background: var(--warn-soft);
+    border: 1px dashed var(--warn);
+    border-radius: 12px;
+    padding: 11px 16px;
+    font-size: 12.5px; color: var(--warn);
+    line-height: 1.5;
+  }
+  .sandbox-banner strong { color: var(--warn); font-weight: 700; }
+  .sandbox-banner code { font-family: ui-monospace, Menlo, monospace; background: rgba(166,122,63,0.12); padding: 1px 6px; border-radius: 4px; font-size: 11.5px; }
+  .sandbox-banner a { color: var(--warn); }
+  .scarcity strong { color: var(--coral-deep); font-weight: 700; }
+  .scarcity-icon {
+    width: 34px; height: 34px; flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--coral-soft);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--coral-deep);
+  }
+  .scarcity-icon svg { width: 16px; height: 16px; }
+
+  /* Plan grid */
+  .plans {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    max-width: 760px;
+    margin: 0 auto 56px;
+  }
+  @media (max-width: 640px) { .plans { grid-template-columns: 1fr; } }
+  .plan {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 28px 26px;
+    display: flex; flex-direction: column;
+  }
+  .plan.featured {
+    background: var(--bg-card);
+    border: 1px solid var(--sage);
+    box-shadow: 0 0 0 3px var(--sage-soft);
+    position: relative;
+  }
+  .plan .tag {
+    position: absolute; top: -11px; right: 20px;
+    font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700;
+    padding: 5px 11px; border-radius: 99px;
+    background: var(--sage); color: var(--bg-card);
+  }
+  .plan h3 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 4px; }
+  .plan .sub { font-size: 13px; color: var(--ink-mute); margin-bottom: 18px; line-height: 1.45; }
+  .price { display: flex; align-items: baseline; gap: 8px; margin-bottom: 22px; }
+  .price .amt { font-size: 38px; font-weight: 700; letter-spacing: -0.03em; color: var(--ink); }
+  .price .cycle { font-size: 13px; color: var(--ink-mute); font-weight: 500; }
+  .price .old { font-size: 14px; color: var(--ink-mute); font-weight: 500; text-decoration: line-through; text-decoration-color: var(--coral-deep); }
+
+  .feat-list { list-style: none; padding: 0; margin: 0 0 24px 0; }
+  .feat-list li {
+    font-size: 14.5px;
+    padding: 7px 0 7px 26px;
+    position: relative;
+    color: var(--ink-soft);
+    line-height: 1.45;
+  }
+  .feat-list li::before {
+    content: '✓';
+    position: absolute; left: 0; top: 7px;
+    width: 18px; height: 18px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--sage-soft); color: var(--sage-deep);
+    border-radius: 50%;
+    font-size: 11px; font-weight: 700;
+  }
+  .feat-list li.soon { color: var(--ink-mute); }
+  .feat-list li.soon::before { background: rgba(42,42,40,0.05); color: var(--ink-mute); content: '·'; font-size: 18px; line-height: 0.6; }
+
+  .cta-primary, .cta-secondary {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%;
+    padding: 13px 18px;
+    font-family: var(--jakarta);
+    font-weight: 600;
+    font-size: 14.5px;
+    letter-spacing: -0.005em;
+    border-radius: 12px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background 0.15s, transform 0.15s, border-color 0.15s;
+    border: 1px solid transparent;
+  }
+  .cta-primary { background: var(--sage); color: var(--bg-card); }
+  .cta-primary:hover { background: var(--sage-deep); transform: translateY(-1px); }
+  .cta-secondary { background: transparent; color: var(--ink); border-color: var(--line-strong); }
+  .cta-secondary:hover { background: var(--bg-alt); border-color: var(--ink-mute); }
+
+  .under-cta {
+    text-align: center;
+    font-size: 12px;
+    color: var(--ink-mute);
+    margin-top: 10px;
+    line-height: 1.5;
+  }
+  .under-cta a { color: var(--ink-soft); }
+
+  /* FAQ */
+  .faq { max-width: 680px; margin: 0 auto; }
+  .faq h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.015em; margin-bottom: 22px; text-align: center; }
+  .faq-item {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 22px;
+    margin-bottom: 12px;
+  }
+  .faq-item h3 { font-size: 15.5px; font-weight: 700; margin-bottom: 6px; letter-spacing: -0.005em; }
+  .faq-item p { font-size: 14.5px; color: var(--ink-soft); line-height: 1.55; margin: 0; }
+  .faq-item p a { color: var(--sage-deep); }
+
+  /* Footer */
+  footer { padding: 44px 0; background: var(--bg-alt); border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-mute); margin-top: 72px; }
+  .foot-inner { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .foot-inner a { color: var(--ink-soft); text-decoration: none; font-weight: 500; }
+  .foot-inner a:hover { color: var(--ink); }
+  .foot-links { display: inline-flex; gap: 18px; flex-wrap: wrap; }
+
+  a { color: var(--sage-deep); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; }
+</style>
+</head>
+<body>
+
+<header class="page-nav">
+  <div class="container nav-inner">
+    <a href="/" class="brand"><span class="dot"></span>Kaya</a>
+    <a href="/" class="back-link">← Back to kayacare.app</a>
+  </div>
+</header>
+
+<main>
+  <div class="container">
+    <div class="hero">
+      <span class="eyebrow">Founding member pricing</span>
+      <h1>Lock in Kaya <em>forever</em> at €29.</h1>
+      <p class="lede">Kaya is free to try today. Before we launch the paid monthly plan, the first 100 people can lock in lifetime access — every current and future feature — for a one-time €29.</p>
+    </div>
+
+    <div class="scarcity">
+      <div class="scarcity-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </div>
+      <div>
+        <strong>First 100 seats</strong> — after that, the monthly plan (€9/month) replaces this offer. We'll update this page when we're close to the cap.
+      </div>
+    </div>
+
+    <div class="sandbox-banner">
+      <strong>Test mode.</strong> Checkout is running in Paddle's sandbox — no real payment is taken. Use Paddle's <a href="https://developer.paddle.com/concepts/payment-methods/credit-debit-card#test-cards" rel="noopener">test card</a>: <code>4242 4242 4242 4242</code>, any future expiry, any CVC.
+    </div>
+
+    <div class="plans">
+      <!-- Free plan -->
+      <div class="plan">
+        <h3>Free</h3>
+        <p class="sub">Try Kaya, no signup needed. Good enough to cover a single shift or practice session.</p>
+        <div class="price">
+          <span class="amt">€0</span>
+          <span class="cycle">forever</span>
+        </div>
+        <ul class="feat-list">
+          <li>Voice + text translation, DE ↔ EN</li>
+          <li>Medical glossary baked in (65+ terms)</li>
+          <li>Practice Mode — 20 curated phrases</li>
+          <li>Browser-based read-aloud</li>
+          <li>Daily use limit will apply once paid plan launches</li>
+        </ul>
+        <a href="/app/" class="cta-secondary">Open the translator →</a>
+        <p class="under-cta">No account needed.</p>
+      </div>
+
+      <!-- Founding Member plan -->
+      <div class="plan featured">
+        <span class="tag">Best value</span>
+        <h3>Kaya Founding Member</h3>
+        <p class="sub">One-time payment. Unlimited everything, forever. Includes every feature we ship from now on — no upsells, no "Pro tier" you'll need to upgrade to later.</p>
+        <div class="price">
+          <span class="amt">€29</span>
+          <span class="cycle">one-time · lifetime</span>
+        </div>
+        <ul class="feat-list">
+          <li>Everything in Free, unlimited, for life</li>
+          <li>Founding-price lock: all future paid features included</li>
+          <li>Premium neural voices (ElevenLabs) — coming</li>
+          <li>Patient workspace — session history, per-patient notes — coming</li>
+          <li>Offline mode — on-device translation — coming</li>
+          <li>Direct line to the team — hello@kayacare.app</li>
+          <li class="soon">Beta features before public launch</li>
+          <li class="soon">Your name in the founding-member list (optional)</li>
+        </ul>
+        <button type="button" id="checkoutCta" class="cta-primary">
+          Become a founding member — €29
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </button>
+        <p class="under-cta">
+          Secure checkout via <a href="https://www.paddle.com" rel="noopener">Paddle</a> · <a href="/refund-policy.html">14-day money-back</a> · EU VAT handled for you.
+        </p>
+      </div>
+    </div>
+
+    <!-- FAQ -->
+    <section class="faq">
+      <h2>Quick questions</h2>
+
+      <div class="faq-item">
+        <h3>Why is Kaya free right now?</h3>
+        <p>We're a POC — the goal is to get the medical translation right, not to extract payment from caregivers before it works. Founding members are people who see the value early and want to lock in the price before we put a monthly plan in front of it.</p>
+      </div>
+
+      <div class="faq-item">
+        <h3>What happens after I pay?</h3>
+        <p>You get a receipt from Paddle, a welcome email from us, and your account is marked as a founding member. We email you directly when each new paid feature ships (ElevenLabs voices, patient workspace, etc.) — all included, no further charges.</p>
+      </div>
+
+      <div class="faq-item">
+        <h3>What if I change my mind?</h3>
+        <p>We offer a <a href="/refund-policy.html">14-day money-back guarantee</a>, no questions asked. Email <a href="mailto:hello@kayacare.app">hello@kayacare.app</a> within 14 days of purchase and we refund in full.</p>
+      </div>
+
+      <div class="faq-item">
+        <h3>Do you collect patient data?</h3>
+        <p>No patient data is stored server-side beyond the duration of the translation request itself. Audio is processed and discarded. We only store your Kaya account email and purchase record. See the <a href="/privacy.html">privacy policy</a> for the full breakdown.</p>
+      </div>
+
+      <div class="faq-item">
+        <h3>Who is Kaya for?</h3>
+        <p>Migrant caregivers working in German elderly-care homes and hospitals — people who speak English, a mother tongue, and are learning German on the job. Not tourists, not casual learners. The medical vocabulary and handover phrases are the whole point.</p>
+      </div>
+
+      <div class="faq-item">
+        <h3>Team or facility pricing?</h3>
+        <p>We're early, but yes — if you're a care facility wanting to cover a team, email <a href="mailto:hello@kayacare.app">hello@kayacare.app</a> directly and we'll work something out.</p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="container foot-inner">
+    <span>© 2026 Kaya · Built with care in the EU</span>
+    <div class="foot-links">
+      <a href="/">Home</a>
+      <a href="/pricing.html">Pricing</a>
+      <a href="/privacy.html">Privacy</a>
+      <a href="/terms.html">Terms</a>
+      <a href="/refund-policy.html">Refunds</a>
+      <a href="/impressum.html">Impressum</a>
+    </div>
+  </div>
+</footer>
+
+<!-- Paddle.js v2 — overlay checkout, sandbox mode.
+     To go live: (1) swap the two constants below for production values,
+     (2) change Paddle.Environment.set('sandbox') to .set('production'),
+     (3) remove the .sandbox-banner div above. -->
+<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
+<script>
+  // Paddle sandbox credentials. Client-side tokens are safe to expose —
+  // they can only open checkout for prices you've already created. To go
+  // live: create a live_ client-side token + a production price ID and
+  // swap these two constants (plus set Environment to 'production' below).
+  const PADDLE_CLIENT_TOKEN = 'test_f3f6caece40f3825ba0551bd962';
+  const FOUNDING_PRICE_ID   = 'pri_01kpy2f07fmxbpb2x8d0vae704';
+
+  const ctaBtn = document.getElementById('checkoutCta');
+
+  function notConfigured(reason) {
+    ctaBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      alert(`Checkout isn't wired up yet (${reason}). Email hello@kayacare.app to be first in line.`);
+    });
+  }
+
+  if (!window.Paddle) {
+    notConfigured('Paddle.js did not load');
+  } else if (PADDLE_CLIENT_TOKEN.startsWith('REPLACE_') || FOUNDING_PRICE_ID.startsWith('REPLACE_')) {
+    notConfigured('sandbox credentials not set');
+  } else {
+    Paddle.Environment.set('sandbox');
+    Paddle.Initialize({
+      token: PADDLE_CLIENT_TOKEN,
+      eventCallback: function (data) {
+        // Most useful events: checkout.loaded, checkout.completed, checkout.closed.
+        // When we add analytics/CRM, hook them here. For now just log.
+        if (data?.name === 'checkout.completed') {
+          console.log('[kaya] checkout completed', data);
+          // Optional: redirect to a thank-you page once we have one.
+          // window.location.href = '/pricing.html?paid=1';
+        }
+      },
+    });
+
+    ctaBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      Paddle.Checkout.open({
+        items: [{ priceId: FOUNDING_PRICE_ID, quantity: 1 }],
+        settings: {
+          displayMode: 'overlay',
+          theme: 'light',
+          successUrl: window.location.origin + '/thanks.html',
+        },
+      });
+    });
+  }
+</script>
+
+</body>
+</html>

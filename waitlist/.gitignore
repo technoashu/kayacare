@@ -1,0 +1,7 @@
+.DS_Store
+.vercel/
+node_modules/
+mockups/
+*.log
+.vercel
+.env*.local

@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaya — start a session</title>
+<meta name="description" content="Start a patient session with verbal consent. Private — stays on your device.">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta name="theme-color" content="#EEE9DF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --jakarta: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --bg-page: #EEE9DF; --bg-card: #FBFAF5; --bg-alt: #F5F0E6;
+    --ink: #2A2A28; --ink-mute: #8E8676; --ink-soft: #5A4E42;
+    --sage: #6E8E63; --sage-deep: #4C6445; --sage-soft: rgba(154,172,146,0.16);
+    --coral: #E89179; --coral-deep: #B8644A; --coral-soft: rgba(232,145,121,0.14);
+    --warn: #A67A3F; --warn-soft: rgba(232,180,120,0.22);
+    --line: rgba(42,42,40,0.08); --line-strong: rgba(42,42,40,0.18);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--jakarta);
+    background: var(--bg-page);
+    color: var(--ink);
+    line-height: 1.55;
+    min-height: 100vh;
+    padding: 20px 16px 60px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .container { max-width: 520px; margin: 0 auto; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; color: var(--ink); text-decoration: none; letter-spacing: -0.02em; }
+  .brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--sage); box-shadow: 0 0 0 3px var(--sage-soft); }
+  .pill-tag { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--coral-soft); color: var(--coral-deep); }
+
+  h1 {
+    font-size: clamp(22px, 4.6vw, 28px);
+    font-weight: 700; letter-spacing: -0.02em; line-height: 1.15;
+    margin-bottom: 6px;
+  }
+  h1 em { font-style: italic; font-weight: 500; color: var(--sage-deep); }
+  .lede { font-size: 14px; color: var(--ink-soft); margin-bottom: 22px; max-width: 440px; }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 22px 20px;
+    margin-bottom: 14px;
+  }
+  .card h2 {
+    font-size: 12px; color: var(--ink-mute);
+    letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700;
+    margin-bottom: 14px;
+  }
+
+  .field { display: block; margin-bottom: 16px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label {
+    display: block; font-size: 13px; font-weight: 600;
+    color: var(--ink); margin-bottom: 6px;
+    letter-spacing: -0.005em;
+  }
+  .field .hint { display: block; font-size: 12px; color: var(--ink-mute); margin-top: 4px; line-height: 1.4; }
+  .field input[type="text"], .field select {
+    width: 100%;
+    padding: 11px 13px;
+    font-family: var(--jakarta);
+    font-size: 15px;
+    background: var(--bg-page);
+    color: var(--ink);
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    transition: border-color 0.15s;
+  }
+  .field input[type="text"]:focus, .field select:focus {
+    outline: none; border-color: var(--sage);
+  }
+  .field input::placeholder { color: var(--ink-mute); opacity: 0.65; }
+
+  .lang-pills { display: flex; gap: 6px; }
+  .lang-pills label {
+    flex: 1;
+    text-align: center;
+    padding: 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 13px; font-weight: 600;
+    color: var(--ink-soft);
+    background: var(--bg-page);
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .lang-pills input[type="radio"] { display: none; }
+  .lang-pills input[type="radio"]:checked + label {
+    background: var(--sage);
+    color: var(--bg-card);
+    border-color: var(--sage-deep);
+  }
+
+  .script-card {
+    background: var(--bg-alt);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin: 4px 0 14px;
+    position: relative;
+  }
+  .script-card::before {
+    content: '📖';
+    position: absolute; left: -8px; top: -10px;
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    padding: 3px 8px;
+    border-radius: 99px;
+    font-size: 12px;
+  }
+  .script-card .script-label {
+    display: block;
+    font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700;
+    color: var(--ink-mute); margin-bottom: 6px;
+  }
+  .script-card .script-text {
+    font-size: 15px; color: var(--ink);
+    line-height: 1.5; letter-spacing: -0.005em;
+    font-weight: 500;
+  }
+  .script-card .script-text em { font-style: italic; color: var(--sage-deep); font-weight: 500; }
+
+  .consent-box {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 14px 14px;
+    background: var(--bg-page);
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .consent-box:hover { background: var(--sage-soft); border-color: var(--sage); }
+  .consent-box input[type="checkbox"] {
+    appearance: none;
+    width: 20px; height: 20px;
+    border: 1.5px solid var(--line-strong);
+    border-radius: 6px;
+    cursor: pointer;
+    flex-shrink: 0;
+    margin-top: 2px;
+    position: relative;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .consent-box input[type="checkbox"]:checked {
+    background: var(--sage);
+    border-color: var(--sage-deep);
+  }
+  .consent-box input[type="checkbox"]:checked::after {
+    content: '✓';
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--bg-card); font-size: 13px; font-weight: 700;
+  }
+  .consent-box span {
+    font-size: 13.5px; color: var(--ink-soft);
+    line-height: 1.45;
+  }
+  .consent-box span b { color: var(--ink); font-weight: 700; }
+
+  .start-btn {
+    width: 100%;
+    margin-top: 18px;
+    padding: 14px;
+    background: var(--sage);
+    color: var(--bg-card);
+    font-family: var(--jakarta);
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: -0.005em;
+    border: none;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.15s;
+  }
+  .start-btn:hover { background: var(--sage-deep); transform: translateY(-1px); }
+  .start-btn:disabled {
+    opacity: 0.5; cursor: not-allowed;
+    transform: none; background: var(--sage);
+  }
+
+  .privacy-note {
+    font-size: 12px; color: var(--ink-mute);
+    text-align: center;
+    margin-top: 18px;
+    line-height: 1.55;
+    max-width: 440px;
+    margin-left: auto; margin-right: auto;
+  }
+  .privacy-note strong { color: var(--ink-soft); }
+
+  .footer-note {
+    margin-top: 36px;
+    font-size: 12px;
+    color: var(--ink-mute);
+    text-align: center;
+    line-height: 1.55;
+  }
+  .footer-note a { color: var(--ink-soft); text-decoration: underline; text-decoration-color: var(--line-strong); }
+
+  /* Active-session state (if the user lands here with a session already open) */
+  .active-session {
+    background: var(--bg-card);
+    border: 1px solid var(--sage);
+    border-left: 4px solid var(--sage);
+    border-radius: 14px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+  }
+  .active-session h3 { font-size: 14px; margin-bottom: 4px; color: var(--sage-deep); }
+  .active-session p  { font-size: 13px; color: var(--ink-soft); margin-bottom: 10px; }
+  .active-session .row { display: flex; gap: 8px; }
+  .active-session a, .active-session button {
+    flex: 1; padding: 10px 12px;
+    font-family: var(--jakarta); font-weight: 600; font-size: 13px;
+    border-radius: 10px;
+    cursor: pointer;
+    text-decoration: none;
+    text-align: center;
+    border: 1px solid transparent;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .active-session a { background: var(--sage); color: var(--bg-card); }
+  .active-session button { background: transparent; color: var(--coral-deep); border-color: var(--coral-soft); }
+  .active-session button:hover { background: var(--coral-soft); }
+
+  /* New: wrap grid for gender pills */
+  .pill-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill-grid label {
+    flex: 1 1 calc(50% - 3px); min-width: 40%;
+    text-align: center; padding: 10px;
+    border: 1px solid var(--line-strong); border-radius: 10px;
+    cursor: pointer; font-size: 13px; font-weight: 600;
+    color: var(--ink-soft); background: var(--bg-page);
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .pill-grid input[type="radio"] { display: none; }
+  .pill-grid input[type="radio"]:checked + label {
+    background: var(--sage); color: var(--bg-card); border-color: var(--sage);
+  }
+
+  /* New: textarea for care context */
+  .field textarea {
+    width: 100%; padding: 11px 13px;
+    font-family: var(--jakarta); font-size: 14.5px;
+    background: var(--bg-page); color: var(--ink);
+    border: 1px solid var(--line-strong); border-radius: 10px;
+    resize: vertical; min-height: 70px;
+    transition: border-color 0.15s;
+  }
+  .field textarea:focus { outline: none; border-color: var(--sage); }
+
+  /* New: consent-type option cards */
+  .consent-type-cards { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+  .consent-type-cards label.type-card {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 13px 14px;
+    border: 1px solid var(--line-strong); border-radius: 12px;
+    cursor: pointer; background: var(--bg-page);
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .consent-type-cards input[type="radio"] { margin-top: 3px; accent-color: var(--sage); flex: 0 0 auto; }
+  .consent-type-cards label.type-card:has(input:checked) {
+    background: var(--sage-soft); border-color: var(--sage);
+  }
+  .consent-type-cards .tc-title { font-weight: 700; font-size: 14px; color: var(--ink); margin-bottom: 2px; }
+  .consent-type-cards .tc-sub   { font-size: 12.5px; color: var(--ink-soft); line-height: 1.45; }
+
+  .proxy-details { display: none; margin-top: 4px; padding: 14px; background: var(--bg-alt); border-radius: 10px; }
+  .proxy-details.show { display: block; }
+
+  /* Hide until auth check completes — avoids flash of protected content */
+  body { visibility: hidden; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="topbar">
+    <a href="/" class="brand"><span class="dot"></span>Kaya</a>
+    <span class="pill-tag">Early POC</span>
+  </div>
+
+  <h1>Start a <em>patient session</em>.</h1>
+  <p class="lede">Kaya keeps a private record on your device of when you used it, with which patient, and that consent was given. Nothing is sent to a server.</p>
+
+  <div id="activeSessionBox"></div>
+
+  <form id="consentForm" class="card" autocomplete="off">
+    <h2>Session details</h2>
+
+    <div class="field">
+      <label for="patientInitials">Patient — first name + last initial</label>
+      <input type="text" id="patientInitials" name="patientInitials" required maxlength="12"
+             placeholder="e.g. Maria M. or Mrs K.">
+      <span class="hint">Not a full name. Initials are enough for your own record and better for privacy.</span>
+    </div>
+
+    <div class="field">
+      <label>Patient speaks</label>
+      <div class="lang-pills">
+        <input type="radio" id="lang-de" name="patientLang" value="de" checked>
+        <label for="lang-de">German</label>
+        <input type="radio" id="lang-en" name="patientLang" value="en">
+        <label for="lang-en">English</label>
+      </div>
+      <span class="hint">We'll show the consent script in the patient's language below.</span>
+    </div>
+
+    <div class="field">
+      <label>Patient gender <span style="color:var(--ink-mute);font-weight:500;font-size:12px;margin-left:6px;">optional</span></label>
+      <div class="pill-grid">
+        <input type="radio" id="gender-f"  name="patientGender" value="female">
+        <label for="gender-f">Female</label>
+        <input type="radio" id="gender-m"  name="patientGender" value="male">
+        <label for="gender-m">Male</label>
+        <input type="radio" id="gender-nb" name="patientGender" value="non_binary">
+        <label for="gender-nb">Non-binary</label>
+        <input type="radio" id="gender-p"  name="patientGender" value="private">
+        <label for="gender-p">Prefer not to say</label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="careContext">Anything to remember about their care <span style="color:var(--ink-mute);font-weight:500;font-size:12px;margin-left:6px;">optional</span></label>
+      <textarea id="careContext" name="careContext" maxlength="500"
+                placeholder="e.g. post-stroke, needs help with bathing, insulin every morning"></textarea>
+      <span class="hint">Free text. Stored only on your device.</span>
+    </div>
+
+  </form>
+
+  <div class="card">
+    <h2>Consent</h2>
+
+    <div class="consent-type-cards">
+      <label class="type-card">
+        <input type="radio" name="consentType" value="verbal" checked>
+        <div>
+          <div class="tc-title">The patient agreed verbally</div>
+          <div class="tc-sub">Read the script below to the patient in their language. Tick once they've said yes.</div>
+        </div>
+      </label>
+      <label class="type-card">
+        <input type="radio" name="consentType" value="proxy">
+        <div>
+          <div class="tc-title">A family member or legal guardian agreed (proxy)</div>
+          <div class="tc-sub">Use this when the patient can't give consent themselves (e.g. advanced dementia, non-verbal).</div>
+        </div>
+      </label>
+    </div>
+
+    <!-- Verbal-consent path: show script in patient's language -->
+    <div id="verbalBlock">
+      <div class="script-card" id="scriptDe">
+        <span class="script-label">Deutsch</span>
+        <div class="script-text">
+          Ich möchte während unseres Gesprächs eine Übersetzungs-App verwenden. Sie übersetzt zwischen Deutsch und Englisch. <em>Keine Aufnahme wird gespeichert.</em> Sind Sie einverstanden?
+        </div>
+      </div>
+      <div class="script-card" id="scriptEn" hidden>
+        <span class="script-label">English</span>
+        <div class="script-text">
+          I'd like to use a translation app during our conversation. It translates between German and English. <em>No recording is kept.</em> Is that okay with you?
+        </div>
+      </div>
+    </div>
+
+    <!-- Proxy-consent path: free text "who agreed" -->
+    <div id="proxyBlock" class="proxy-details">
+      <div class="field">
+        <label for="proxyAgreedBy">Who agreed? <span style="color:var(--ink-mute);font-weight:500;font-size:12px;margin-left:6px;">optional</span></label>
+        <input type="text" id="proxyAgreedBy" name="proxyAgreedBy" maxlength="80"
+               placeholder="e.g. daughter Maria, Dr. Müller, legal guardian">
+        <span class="hint">Free text — helps you remember, stays on your device only.</span>
+      </div>
+    </div>
+
+    <label class="consent-box" style="margin-top:10px;">
+      <input type="checkbox" id="consentCheck" required>
+      <span id="consentLabel">I have read this aloud to the patient in their language, and they have given <b>verbal consent</b> for me to use Kaya during this session.</span>
+    </label>
+  </div>
+
+  <button type="button" id="startBtn" class="start-btn" disabled>Start session</button>
+
+  <p class="privacy-note">
+    <strong>What we store:</strong> patient initials, your name (if you entered one), start time, and the number of translations — all in your browser's local storage, on this device only. Ending the session clears this record. Nothing is transmitted to any Kaya server.
+  </p>
+
+  <p class="footer-note">
+    <a href="/app/">← Back to translator</a> · <a href="/privacy.html">Privacy policy</a>
+  </p>
+</div>
+
+<script type="module">
+import { getSession, startSession, endSession, formatDuration } from '/app/session.js';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+// ============================================================
+// Gate 1 — must be signed in
+// ============================================================
+const cfg = await fetch('/api/config').then(r => r.json());
+const supabase = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
+  auth: { persistSession: true, autoRefreshToken: true },
+});
+const { data: { session: authSession } } = await supabase.auth.getSession();
+if (!authSession) {
+  window.location.replace('/app/signin/');
+  throw new Error('redirecting to signin');
+}
+window.kayaAuth = { supabase, accessToken: authSession.access_token, userEmail: authSession.user?.email };
+
+// ============================================================
+// Gate 2 — must be onboarded. Cached in localStorage to skip the round-trip.
+// ============================================================
+const ONBOARD_CACHE_KEY = 'kaya.onboarded.v1';
+const cached = (() => { try { return JSON.parse(localStorage.getItem(ONBOARD_CACHE_KEY) || 'null'); } catch { return null; } })();
+if (cached && cached.user === authSession.user.id && cached.at) {
+  window.kayaAuth.displayName = cached.name || '';
+} else {
+  try {
+    const { data: profile } = await supabase
+      .from('users')
+      .select('onboarded_at, display_name')
+      .eq('auth_user_id', authSession.user.id)
+      .maybeSingle();
+    if (!profile?.onboarded_at) {
+      window.location.replace('/app/onboarding/');
+      throw new Error('redirecting to onboarding');
+    }
+    window.kayaAuth.displayName = profile.display_name || '';
+    try {
+      localStorage.setItem(ONBOARD_CACHE_KEY, JSON.stringify({
+        user: authSession.user.id,
+        name: profile.display_name || '',
+        at:   profile.onboarded_at,
+      }));
+    } catch { /* ignore */ }
+  } catch (err) {
+    if (err?.message === 'redirecting to onboarding') throw err;
+    console.warn('[kaya] onboarded check failed, continuing', err?.message);
+  }
+}
+
+document.body.style.visibility = 'visible';
+
+const form         = document.getElementById('consentForm');
+const startBtn     = document.getElementById('startBtn');
+const consentCheck = document.getElementById('consentCheck');
+const consentLabel = document.getElementById('consentLabel');
+const scriptDe     = document.getElementById('scriptDe');
+const scriptEn     = document.getElementById('scriptEn');
+const verbalBlock  = document.getElementById('verbalBlock');
+const proxyBlock   = document.getElementById('proxyBlock');
+const activeBox    = document.getElementById('activeSessionBox');
+
+function currentConsentType() {
+  return document.querySelector('input[name="consentType"]:checked')?.value || 'verbal';
+}
+
+function updateStart() {
+  const patient = document.getElementById('patientInitials').value.trim();
+  startBtn.disabled = !patient || !consentCheck.checked;
+}
+
+// Swap consent script to patient's language (only relevant for verbal path)
+document.querySelectorAll('input[name="patientLang"]').forEach(r => r.addEventListener('change', () => {
+  const lang = document.querySelector('input[name="patientLang"]:checked').value;
+  scriptDe.hidden = lang !== 'de';
+  scriptEn.hidden = lang !== 'en';
+}));
+
+// Toggle UI + consent label text between verbal and proxy paths
+function updateConsentType() {
+  const type = currentConsentType();
+  if (type === 'proxy') {
+    verbalBlock.style.display = 'none';
+    proxyBlock.classList.add('show');
+    consentLabel.innerHTML = 'I confirm the named family member or legal guardian has <b>agreed on the patient\'s behalf</b> to my using Kaya during this session.';
+  } else {
+    verbalBlock.style.display = '';
+    proxyBlock.classList.remove('show');
+    consentLabel.innerHTML = 'I have read this aloud to the patient in their language, and they have given <b>verbal consent</b> for me to use Kaya during this session.';
+  }
+}
+document.querySelectorAll('input[name="consentType"]').forEach(r => r.addEventListener('change', updateConsentType));
+
+form.addEventListener('input', updateStart);
+consentCheck.addEventListener('change', updateStart);
+
+startBtn.addEventListener('click', () => {
+  const fd = new FormData(form);
+  const consentType = currentConsentType();
+  const proxyAgreedBy = consentType === 'proxy'
+    ? (document.getElementById('proxyAgreedBy').value || '')
+    : '';
+  const session = startSession({
+    patientInitials: fd.get('patientInitials'),
+    caregiverName:   window.kayaAuth?.displayName || '',
+    patientLang:     fd.get('patientLang'),
+    patientGender:   fd.get('patientGender') || null,
+    careContext:     fd.get('careContext') || '',
+    consentType,
+    proxyAgreedBy,
+  });
+  // Hand off to the translator. The active-session banner will pick up
+  // the new state from localStorage on that page's load.
+  window.location.href = '/app/';
+});
+
+// If we land here with a session already open, offer to continue or end it
+// instead of forcing a re-consent loop.
+const existing = getSession();
+if (existing) {
+  activeBox.innerHTML = `
+    <div class="active-session">
+      <h3>Session with ${escapeHtml(existing.patientInitials)} is already active.</h3>
+      <p>Started ${formatDuration(Date.now() - existing.startedAt)} ago · ${existing.translationCount} translations.</p>
+      <div class="row">
+        <a href="/app/">Continue session</a>
+        <button type="button" id="endExistingBtn">End session</button>
+      </div>
+    </div>
+  `;
+  document.getElementById('endExistingBtn').addEventListener('click', () => {
+    const summary = endSession();
+    activeBox.innerHTML = `
+      <div class="active-session" style="border-left-color: var(--ink-mute); border-color: var(--line);">
+        <h3 style="color: var(--ink);">Session ended.</h3>
+        <p>${summary.translationCount} translations in ${formatDuration(summary.durationMs)}. Record cleared from this device.</p>
+      </div>
+    `;
+    setTimeout(() => { activeBox.innerHTML = ''; }, 4000);
+  });
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+</script>
+
+</body>
+</html>

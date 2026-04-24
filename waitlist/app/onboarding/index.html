@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaya — welcome</title>
+<meta name="description" content="Tell Kaya a little about you so translations are tuned to your language and level.">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta name="theme-color" content="#EEE9DF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --jakarta: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --bg-page: #EEE9DF; --bg-card: #FBFAF5; --bg-alt: #F5F0E6;
+    --ink: #2A2A28; --ink-mute: #8E8676; --ink-soft: #5A4E42;
+    --sage: #6E8E63; --sage-deep: #4C6445; --sage-soft: rgba(154,172,146,0.16);
+    --coral: #E89179; --coral-deep: #B8644A; --coral-soft: rgba(232,145,121,0.14);
+    --warn: #A67A3F; --warn-soft: rgba(232,180,120,0.22);
+    --line: rgba(42,42,40,0.08); --line-strong: rgba(42,42,40,0.18);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  /* Hide until auth + onboarded check completes */
+  body { visibility: hidden; }
+  body.ready { visibility: visible; }
+  body {
+    font-family: var(--jakarta);
+    background: var(--bg-page);
+    color: var(--ink);
+    line-height: 1.55;
+    min-height: 100vh;
+    padding: 20px 16px 60px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .container { max-width: 520px; margin: 0 auto; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 26px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; color: var(--ink); text-decoration: none; letter-spacing: -0.02em; }
+  .brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--sage); box-shadow: 0 0 0 3px var(--sage-soft); }
+  .pill-tag { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--coral-soft); color: var(--coral-deep); }
+
+  h1 { font-size: clamp(24px, 5vw, 30px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 8px; }
+  h1 em { font-style: italic; font-weight: 500; color: var(--sage-deep); }
+  .lede { font-size: 14.5px; color: var(--ink-soft); margin-bottom: 24px; max-width: 440px; }
+
+  .card { background: var(--bg-card); border: 1px solid var(--line); border-radius: 18px; padding: 24px 22px; }
+
+  .field { display: block; margin-bottom: 18px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label.field-label {
+    display: block; font-size: 13.5px; font-weight: 700;
+    color: var(--ink); margin-bottom: 6px; letter-spacing: -0.005em;
+  }
+  .field label .optional { color: var(--ink-mute); font-weight: 500; font-size: 12px; margin-left: 6px; }
+  .field input[type="text"], .field select {
+    width: 100%;
+    padding: 12px 13px;
+    font-family: var(--jakarta); font-size: 15.5px;
+    background: var(--bg-page); color: var(--ink);
+    border: 1px solid var(--line-strong); border-radius: 11px;
+    transition: border-color 0.15s;
+  }
+  .field input[type="text"]:focus, .field select:focus { outline: none; border-color: var(--sage); }
+  .field input::placeholder { color: var(--ink-mute); opacity: 0.65; }
+  .field .hint { display: block; font-size: 12.5px; color: var(--ink-mute); margin-top: 6px; line-height: 1.45; }
+
+  .level-pills { display: flex; flex-direction: column; gap: 8px; }
+  .level-pills label {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 12px 13px;
+    border: 1px solid var(--line-strong); border-radius: 11px;
+    cursor: pointer;
+    font-size: 13.5px; font-weight: 500;
+    color: var(--ink-soft); background: var(--bg-page);
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+    line-height: 1.4;
+  }
+  .level-pills input[type="radio"] { margin-top: 2px; accent-color: var(--sage); flex: 0 0 auto; }
+  .level-pills label:hover { border-color: var(--sage); }
+  .level-pills input[type="radio"]:checked + span { color: var(--ink); font-weight: 600; }
+  .level-pills label:has(input:checked) {
+    background: var(--sage-soft); border-color: var(--sage); color: var(--ink);
+  }
+
+  .consent-box {
+    margin-top: 4px; padding: 14px 15px;
+    background: var(--bg-alt); border: 1px solid var(--line);
+    border-radius: 12px;
+    display: flex; gap: 12px; align-items: flex-start;
+  }
+  .consent-box input[type="checkbox"] { margin-top: 3px; accent-color: var(--sage); flex: 0 0 auto; width: 18px; height: 18px; }
+  .consent-box label { font-size: 13.5px; line-height: 1.5; color: var(--ink); cursor: pointer; }
+
+  .submit-btn {
+    margin-top: 20px;
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 100%;
+    padding: 14px 18px;
+    font-family: var(--jakarta); font-size: 15.5px; font-weight: 700;
+    color: var(--bg-card); background: var(--sage-deep);
+    border: none; border-radius: 12px; cursor: pointer;
+    transition: background 0.15s, transform 0.12s;
+  }
+  .submit-btn:hover:not(:disabled) { background: var(--ink); }
+  .submit-btn:active { transform: translateY(1px); }
+  .submit-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  .msg { padding: 11px 14px; border-radius: 10px; font-size: 13.5px; line-height: 1.45; margin-bottom: 14px; }
+  .msg--info  { background: var(--sage-soft);  color: var(--sage-deep); border: 1px solid rgba(110,142,99,0.2); }
+  .msg--error { background: var(--coral-soft); color: var(--coral-deep); border: 1px solid rgba(184,100,74,0.2); }
+  .msg--hidden { display: none; }
+
+  .footer-note { font-size: 12px; color: var(--ink-mute); margin-top: 22px; text-align: center; line-height: 1.55; }
+  .footer-note a { color: var(--ink-soft); text-decoration: underline; text-underline-offset: 2px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="topbar">
+    <a href="/" class="brand"><span class="dot"></span>Kaya</a>
+    <span class="pill-tag">Welcome</span>
+  </div>
+
+  <h1>A few quick <em>things</em>.</h1>
+  <p class="lede">Three short questions so Kaya knows how to help you best. One minute total — you can translate right after.</p>
+
+  <form id="onboardForm" class="card" autocomplete="off">
+    <div id="msg" class="msg msg--hidden" role="status" aria-live="polite"></div>
+
+    <!-- 1. Name -->
+    <div class="field">
+      <label class="field-label" for="displayName">What should we call you?</label>
+      <input id="displayName" name="displayName" type="text" required maxlength="32"
+             placeholder="e.g. Priya, Miguel, Nurse Raj" autocomplete="given-name">
+      <span class="hint">Used only to greet you in the app.</span>
+    </div>
+
+    <!-- 2. Primary language -->
+    <div class="field">
+      <label class="field-label" for="primaryLanguage">Primary language</label>
+      <select id="primaryLanguage" name="primaryLanguage" required>
+        <option value="">— pick one —</option>
+        <option value="en">English</option>
+        <optgroup label="South Asian">
+          <option value="hi">Hindi</option>
+          <option value="ta">Tamil</option>
+          <option value="te">Telugu</option>
+          <option value="ml">Malayalam</option>
+          <option value="kn">Kannada</option>
+          <option value="mr">Marathi</option>
+          <option value="bn">Bengali</option>
+          <option value="ur">Urdu</option>
+          <option value="gu">Gujarati</option>
+          <option value="pa">Punjabi</option>
+          <option value="as">Assamese</option>
+          <option value="mni">Manipuri</option>
+          <option value="ne">Nepali</option>
+        </optgroup>
+        <optgroup label="Southeast Asian">
+          <option value="tl">Tagalog (Filipino)</option>
+          <option value="ceb">Cebuano (Bisaya)</option>
+          <option value="ilo">Ilocano</option>
+          <option value="vi">Vietnamese</option>
+          <option value="id">Indonesian (Bahasa)</option>
+          <option value="th">Thai</option>
+        </optgroup>
+        <optgroup label="MENA">
+          <option value="ar">Arabic</option>
+          <option value="fa">Farsi</option>
+          <option value="tr">Turkish</option>
+        </optgroup>
+        <optgroup label="Africa">
+          <option value="sw">Swahili</option>
+        </optgroup>
+        <optgroup label="Eastern Europe">
+          <option value="pl">Polish</option>
+          <option value="hu">Hungarian</option>
+          <option value="ro">Romanian</option>
+          <option value="uk">Ukrainian</option>
+          <option value="ru">Russian</option>
+          <option value="bg">Bulgarian</option>
+        </optgroup>
+        <optgroup label="Western Europe &amp; Latin America">
+          <option value="es">Spanish</option>
+          <option value="pt">Portuguese</option>
+          <option value="pt-BR">Portuguese (Brazilian)</option>
+          <option value="it">Italian</option>
+          <option value="fr">French</option>
+          <option value="de">German</option>
+        </optgroup>
+        <option value="other">Other</option>
+      </select>
+      <span class="hint">Currently Kaya replies in English. Your selected language will activate as we expand.</span>
+    </div>
+
+    <!-- 3. German level -->
+    <div class="field">
+      <label class="field-label">How much German do you understand? <span class="optional">optional</span></label>
+      <div class="level-pills">
+        <label><input type="radio" name="germanLevel" value="beginner"><span>I can follow simple, clear conversations</span></label>
+        <label><input type="radio" name="germanLevel" value="daily"><span>Day-to-day is fine, medical words trip me up</span></label>
+        <label><input type="radio" name="germanLevel" value="medical"><span>Medical terms are mostly OK, dialects &amp; accents are hard</span></label>
+        <label><input type="radio" name="germanLevel" value="confident"><span>I'm confident — I just want a safety check</span></label>
+        <label><input type="radio" name="germanLevel" value="skip"><span>Prefer not to say</span></label>
+      </div>
+    </div>
+
+    <!-- 4. App consent -->
+    <div class="field">
+      <label class="field-label">Voice &amp; privacy</label>
+      <div class="consent-box">
+        <input id="appConsent" type="checkbox" name="appConsent" required>
+        <label for="appConsent">I understand Kaya processes my voice to translate. I will not record any patient without their explicit consent.</label>
+      </div>
+    </div>
+
+    <button type="submit" class="submit-btn" id="submitBtn" disabled>Continue to translator</button>
+  </form>
+
+  <p class="footer-note">
+    Your info stays private. See our <a href="/privacy.html">privacy policy</a> · <a href="/terms.html">terms</a>.
+  </p>
+</div>
+
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+// ============================================================
+// Auth + onboarded check
+// ============================================================
+const cfg = await fetch('/api/config').then(r => r.json());
+const supabase = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
+  auth: { persistSession: true, autoRefreshToken: true },
+});
+const { data: { session: authSession } } = await supabase.auth.getSession();
+if (!authSession) {
+  window.location.replace('/app/signin/');
+  throw new Error('redirecting to signin');
+}
+
+// If already onboarded, skip this screen entirely.
+try {
+  const { data: profile } = await supabase
+    .from('users')
+    .select('onboarded_at, display_name')
+    .eq('auth_user_id', authSession.user.id)
+    .maybeSingle();
+  if (profile?.onboarded_at) {
+    window.location.replace('/app/');
+    throw new Error('already onboarded');
+  }
+} catch (err) {
+  // Swallow "already onboarded" — that's the redirect we want.
+  if (err?.message === 'already onboarded') throw err;
+  // Other errors: continue to onboarding form (don't block the user).
+  console.warn('[kaya] onboarded check failed', err?.message);
+}
+
+document.body.classList.add('ready');
+
+// ============================================================
+// Form wiring
+// ============================================================
+const form         = document.getElementById('onboardForm');
+const displayName  = document.getElementById('displayName');
+const primaryLang  = document.getElementById('primaryLanguage');
+const appConsent   = document.getElementById('appConsent');
+const submitBtn    = document.getElementById('submitBtn');
+const msgEl        = document.getElementById('msg');
+
+function showMsg(text, kind = 'info') {
+  msgEl.className = `msg msg--${kind}`;
+  msgEl.textContent = text;
+}
+function clearMsg() { msgEl.className = 'msg msg--hidden'; msgEl.textContent = ''; }
+
+function updateSubmitState() {
+  const nameOk    = displayName.value.trim().length > 0;
+  const langOk    = !!primaryLang.value;
+  const consentOk = appConsent.checked;
+  submitBtn.disabled = !(nameOk && langOk && consentOk);
+}
+[displayName, primaryLang, appConsent].forEach(el => {
+  el.addEventListener('input',  updateSubmitState);
+  el.addEventListener('change', updateSubmitState);
+});
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  clearMsg();
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Saving…';
+
+  const germanLevelInput = form.querySelector('input[name="germanLevel"]:checked');
+  const payload = {
+    display_name:     displayName.value.trim(),
+    primary_language: primaryLang.value,
+    german_level:     germanLevelInput ? germanLevelInput.value : null,
+    app_consent:      appConsent.checked,
+  };
+
+  try {
+    const res = await fetch('/api/user-profile', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'authorization': `Bearer ${authSession.access_token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `server_error_${res.status}`);
+    }
+    // Seed the onboarded cache so /app/ doesn't need a round-trip next load.
+    try {
+      localStorage.setItem('kaya.onboarded.v1', JSON.stringify({
+        user: authSession.user.id,
+        name: payload.display_name,
+        at:   new Date().toISOString(),
+      }));
+    } catch { /* ignore */ }
+    window.location.replace('/app/');
+  } catch (err) {
+    console.error('[kaya] profile save failed', err);
+    showMsg(`Couldn't save your profile (${err.message}). Try again in a moment.`, 'error');
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Continue to translator';
+  }
+});
+</script>
+
+</body>
+</html>
