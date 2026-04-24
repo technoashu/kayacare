@@ -26,6 +26,30 @@
 
 ## decision log (reverse chronological — append on top)
 
+### 2026-04-25 (evening) — Paddle live + webhook + landing redesign + trial ignition
+
+Shipped today to take Kaya from "POC with sandbox checkout" to "live product open to paying customers." One thread.
+
+**Paddle live** — swapped sandbox token + price ID for live equivalents (`live_3e533c7e...` + `pri_01kpzwbm18b1vq64vbyxyqbk3k`). Dropped `Paddle.Environment.set('sandbox')` (production is Paddle's default). Removed the "Test mode" banner + its CSS. Legal copy in terms.html + refund-policy.html updated to reflect live checkout.
+
+**Paddle webhook** — new `/api/paddle-webhook` edge function. HMAC-SHA256 signature verification against `PADDLE_WEBHOOK_SECRET`, timing-safe compare, 401 on any mismatch. On `transaction.completed`: resolves customer email via Paddle's `/customers` API with `PADDLE_API_KEY`, matches to `public.users` by email, PATCHes `paid_at` + `paid_tier` + `paid_transaction_id`. Always logs event to `public.paddle_transactions` for audit + manual reconciliation of unmatched emails. Idempotent via `event_id` unique constraint — Paddle retries return 200 without double-crediting.
+
+**Welcome email** — on first-translation, `mark-first-use.js` now uses `return=representation` to detect the null→now transition. On true first-use, `welcome-email.js` CAS-claims `welcome_email_sent_at` and fires via Resend. Branded email from `Kaya <hello@kayacare.app>`, three CTAs, founding-member mention.
+
+**Landing redesign** — waitlist/early-access framing removed entirely. Hero CTAs now "Get started" + "Sign in". New sections: "Why Kaya, not Google Translate?", practice-mode callout, hospitals/care-providers partner section with `partner@kayacare.app`. GDPR badge (text, not fake cert). FAQ updated. Healthcare-specialist positioning throughout. Voice-cloning claim that we don't ship was rewritten to "Natural voice output" (honest).
+
+**Paid-state pricing** — signed-in paid users see "You're a founding member → Open dashboard" instead of the checkout CTA. Lazy `supabase-js` import to avoid bundle cost on unauthenticated pageviews.
+
+**Waitlist blast** — new `/api/admin-blast-waitlist` endpoint, secret-gated via `ADMIN_BLAST_SECRET`, idempotent via `blast_sent_at` column. Sent to 15 members on first fire, 0 failures.
+
+**Doc restructure** — split monolithic `PROJECT.md` into: master `PROJECT.md` (thin, ~92 lines), `POC.md` (scope + checklist), `API.md` (endpoint reference), `DESIGN.md` (system + pages), `RESEARCH.md` (persona + competitive + SOM).
+
+**Platform gotchas learned today:**
+- **Vercel `env pull --environment=production` returns empty values** for encrypted secrets (security change). Must use dev env for local tests; prod values only available to the deployment runtime.
+- **Paddle notification destination ID ≠ signing secret.** Both on the same page; founder sent the wrong one initially. Signing secret starts with `pdl_ntfset_...`.
+- **Supabase auto-confirm=ON means no signup OTP email is sent.** Users expecting a confirmation email won't get one; signup immediately returns a session. Our client code already handled both states.
+- **Paddle live token can't charge against a sandbox price ID** — the price must be re-created in the live catalog.
+
 ### 2026-04-25 — auth pivot to email+password, whitelist gate, Resend SMTP
 
 Pivoting the signin story after user testing. OTP-only felt clunky — Supabase default sender looked like bot-spam, copying the code from mobile email was fiddly. Also, for POC we want control over who gets access (early-access model, hand-curated).

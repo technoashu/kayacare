@@ -50,7 +50,7 @@ OTP-only proved clunky in testing (Supabase default sender looked like bot-spam,
 
 **Telemetry** — every step emits an event so drop-off is visible. See US-12.
 
-**Status:** 🟡 OTP-only shipped 2026-04-24; email+password + Resend SMTP + new template + whitelist gate under build.
+**Status:** ✅ shipped 2026-04-25. Email+password live. Resend SMTP routed. Email templates ("tap here to continue") pasted. Whitelist gate live via `public.users.whitelisted_at` with auto-flip on waitlist signup. Forgot-password auto-jumps to "set new password" when arriving via email link.
 
 ---
 
@@ -77,7 +77,7 @@ As a new caregiver, I want to give Kaya a minimal profile and agree to voice-pro
 
 **On submit:** writes to `public.users`, sets `onboarded_at = now()`, redirects to `/app/`.
 
-**Status:** 🟡 shipped 2026-04-25; skip-for-now added 2026-04-25 after founder feedback that onboarding was blocking post-reset users.
+**Status:** ✅ shipped 2026-04-25. Skip-for-now button enabled once consent tick is checked; sends empty name+language, keeps app_consent required. Dashboard handles null display_name gracefully.
 
 ---
 
@@ -102,9 +102,9 @@ As a signed-in caregiver, I want to open the translator and translate voice or t
 **Acceptance**
 - `/app/` renders in < 1.2s on 4G; no redirect to patient consent; patient session is an optional CTA.
 
-**Status:** 🟡 core flow works; input picker / copy / confidence labels / ElevenLabs / scroll-back under build 2026-04-25.
+**Status:** ✅ shipped 2026-04-25. Input picker removed (auto-detect). Copy button live. Confidence labels simplified to ✓/?/!/✗. Sarvam TTS primary, ElevenLabs fallback. Scroll-back of last 5 translations with per-card Copy + Hear. Output picker v2 (English + German featured + search for rest).
 
-**Status:** 🟡 built but currently gates on patient session. Needs to be loosened (change planned).
+**Status:** ✅ shipped 2026-04-25. Translator works immediately after onboarding, no patient-session gate. Banner prompts starting a patient session but doesn't block.
 
 ---
 
@@ -195,7 +195,7 @@ As a signed-in, onboarded caregiver, I want to land on a clean dashboard and pic
 3. Voice-minutes meter (visible, secondary prominence) — unchanged from current implementation.
 4. Patient-session card — only if an active session is in localStorage. Otherwise a subtle link at the bottom: *"Start a patient session (optional)"* → `/app/consent/`.
 
-**Status:** ⬜ not started.
+**Status:** ✅ shipped 2026-04-25. `/app/` is now the dashboard with greeting, two feature cards (Translate + Practice), minutes meter, optional patient-session link. Translator moved to `/app/translator/`. All inbound "Open translator" links updated.
 
 ---
 
@@ -239,7 +239,7 @@ Current copy sounds like a children's quiz. New copy:
 - NO XP/badges/levels (feels patronizing to medical professionals)
 - NO leaderboards
 
-**Status:** ⬜ not started. **POC plan:** build one fully-working flip card in isolation (one phrase, animation + scoring + copy) before scaling to the full deck. Get eyes on the flip feel + copy tone before committing.
+**Status:** ✅ shipped 2026-04-25. `/app/practice/` is the v2 flip-card experience. POC was reviewed at `/app/practice-preview/` (kept as reference), then promoted. Full 18-phrase deck from `phrases.js`, Fisher-Yates shuffle per session, mic input via `/api/transcribe`, /10 scoring scale, server-persisted Today/Lifetime totals via `public.practice_attempts` + `public.practice_totals` view, fire-and-forget `/api/practice-record` on each scored card, optimistic localStorage cache between server reads.
 
 ---
 
@@ -260,7 +260,7 @@ As the operator, I want control over who can actually sign in while Kaya is in l
 - Footer keeps the *"Try the translator"* link for directly-invited users who landed from a shared link.
 - FAQ copy: rewrite "Does Kaya work without internet?" answer to match current reality (online-only for POC).
 
-**Status:** ⬜ not started.
+**Status:** ✅ shipped 2026-04-25. `public.users.whitelisted_at` column live. Non-whitelisted sign-ins see blocker card with "Sign out and use a different account" escape link. DB trigger auto-whitelists any new signup whose email matches a non-unsubscribed waitlist row; one-time backfill covered existing users.
 
 ---
 
@@ -284,7 +284,64 @@ As operator, I want to know where users fall off in the signup/signin flow so I 
 **Queries**
 - `public.signin_funnel` view — drop-off rates at each step over last-N days. Committed to `waitlist/supabase/queries.sql`.
 
-**Status:** ⬜ not started.
+**Status:** ✅ shipped 2026-04-25. `public.signin_events` table with 8 allowed event types. `/api/signin-event` edge endpoint (fire-and-forget, 500ms cap, sanitizes PII from `failure_reason`). `public.signin_funnel` view always emits all 8 steps zero-filled. Client `anon_session_id` stored in `kaya.anon_session_id` localStorage key, emitted across signup/signin/forgot-password.
+
+---
+
+### US-13 — paid checkout end-to-end
+As a signed-in caregiver who wants unlimited voice minutes + all future paid features, I want to pay once and have my account mark itself as paid automatically.
+
+**Flow**
+- Pricing page (`/pricing.html`) — if signed in and `paid_at is null`, show Paddle overlay CTA. If already paid, hide CTA and show "You're a founding member".
+- Click checkout → Paddle live-environment overlay opens → user pays with a real card.
+- Paddle fires `transaction.completed` webhook to `/api/paddle-webhook`.
+- Webhook verifies HMAC-SHA256 signature against `PADDLE_WEBHOOK_SECRET`, resolves customer email via Paddle's `/customers` API (with `PADDLE_API_KEY`), matches to `public.users` by email, PATCHes `paid_at` + `paid_tier` + `paid_transaction_id`. Always logs event to `public.paddle_transactions` for audit.
+- Idempotent via `event_id` unique constraint — Paddle retries don't double-credit.
+
+**Status:** ✅ shipped 2026-04-25. Live token, live price (`pri_01kpzwbm18b1vq64vbyxyqbk3k`), webhook deployed + env vars set (`PADDLE_WEBHOOK_SECRET`, `PADDLE_API_KEY`). Unmatched transactions (paid with an email not on platform) surface in `public.unmatched_transactions` view for manual reconciliation.
+
+---
+
+### US-14 — welcome email on first translation
+As a new signed-up user, I want a short warm email the first time I do something real in Kaya — so I know what to try next and that a human is behind it.
+
+**Trigger** — first successful translation (the first_use_at transition from null → now).
+
+**Mechanism** — `api/_lib/mark-first-use.js` switches to `return=representation` and detects whether a row was actually updated (i.e. this is the user's first-use moment). On transition, calls `api/_lib/welcome-email.js` which:
+1. CAS-claims the email slot via `PATCH public.users WHERE welcome_email_sent_at IS NULL`.
+2. If we win the race, sends the email via Resend.
+3. If Resend fails after the claim, we accept "missed email" over "duplicate email."
+
+**Content** — plain HTML, branded, three CTAs (translator / practice / consent), 30-free-minutes mention, founding-member nudge, "reply with feedback" ask.
+
+**Status:** ✅ shipped 2026-04-25 (migration, helper, wired into mark-first-use).
+
+---
+
+### US-15 — landing page healthcare positioning
+As a visitor who doesn't know Kaya, I want to land on a page that tells me *exactly* who this is for (not "a translator" — a healthcare-shift translator), what makes it different from Google Translate, and how I can either sign up or reach out as an organization.
+
+**Surfaces**
+- Hero: headline *"The German translator built for healthcare shifts."*, primary CTA "Get started" → `/app/signup/`, secondary "Sign in" → `/app/signin/`.
+- Phone mockup: real eldercare sentence (Atemnot / Dekubitus / Steißbein) with confidence pill + medical term pills.
+- New section *"Why Kaya, not Google Translate?"* — 4 differentiator cards (medical vocab / dialects + elderly speech / uncertainty flag / GDPR-grade privacy).
+- New practice-mode callout.
+- New partner section with `partner@kayacare.app` mailto for hospitals / staffing groups.
+- GDPR badge (text + icon, not a fake cert).
+- FAQ updated — dropped "When is this available?", added "How is Kaya different from Google Translate?", "Is patient data stored?", "Can my org get multi-caregiver access?"
+
+**Status:** ✅ shipped 2026-04-25. **Open:** the `partner@kayacare.app` alias itself needs to be set up in Cloudflare Email Routing (or the email host).
+
+---
+
+### US-16 — waitlist blast (operator-triggered)
+As the operator, I want one curl command to email every un-unsubscribed waitlist member once — telling them Kaya is live. Idempotent so I can run it again without double-sending as new people join.
+
+**Mechanism** — `POST /api/admin-blast-waitlist` with `{ secret, dry_run?, limit? }` (secret = `ADMIN_BLAST_SECRET` in env). Queries `public.waitlist WHERE unsubscribed_at IS NULL AND blast_sent_at IS NULL`, sends via Resend in ~8 req/s batches, marks `blast_sent_at` on each row so subsequent runs skip sent rows.
+
+**Content** — "When you joined the waitlist, we promised to write the moment Kaya was ready. It's ready." + three-bullet product summary + Open Kaya CTA + founding-member mention + reply-with-feedback ask + unsubscribe link.
+
+**Status:** ✅ shipped 2026-04-25. First blast fired to 15 members, 0 failures.
 
 ---
 

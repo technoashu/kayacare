@@ -77,13 +77,15 @@ Two real unlocks, both recent.
 ## current state (evidence for live-product-quality)
 
 - Live at https://kayacare.app.
-- Email + password auth via Supabase, routed through Resend custom SMTP.
-- Whitelist gate enforced via `public.users.whitelisted_at`.
-- Voice-first translator: mic → Groq Whisper → Gemini 2.5 Flash-Lite → big bold text + read-aloud. Cascade falls back to Groq Llama, MyMemory, Helsinki-NLP.
-- Practice mode with per-card scoring (flip-card + cumulative-score v2 shipping during sprint).
+- Email + password auth via Supabase, routed through Resend custom SMTP. Forgot-password flow auto-jumps to "set new password" when the recovery email link is clicked.
+- Whitelist gate enforced via `public.users.whitelisted_at`, with auto-whitelist on signup for anyone whose email was on the original waitlist.
+- Voice-first translator: mic → Groq Whisper → Gemini 2.5 Flash-Lite → big bold text + read-aloud (Sarvam TTS primary, ElevenLabs fallback). Cascade falls back to Groq Llama, MyMemory, Helsinki-NLP on failure. Output language picker v2 with English + German featured + searchable rest.
+- Dashboard at `/app/`, translator at `/app/translator/`, practice at `/app/practice/` (v2 — 3D flip-card, mic input, /10 scoring, server-persisted Today/Lifetime totals via `public.practice_attempts` + `public.practice_totals`).
 - Confidence labels on every translation (*Looks right / Double-check / Not sure / Rough guess*).
-- Paddle sandbox checkout on `/pricing.html`; production KYC pending.
-- `public.signup_metrics` view — verifiable signup numbers for judges.
+- **Paddle live checkout** on `/pricing.html`. Signed webhook at `/api/paddle-webhook` verifies HMAC, resolves customer email via Paddle's `/customers` API, flips `paid_at` on the matching user row. Pricing page shows "You're a founding member" state for signed-in paid users.
+- **Welcome email** via Resend on first successful translation (CAS-guarded dedupe, can't double-send).
+- **Waitlist blast** fired 2026-04-25 to 15 members — idempotent via `blast_sent_at` column.
+- Verifiable SQL views: `public.signup_metrics`, `public.signin_funnel`, `public.paid_users`, `public.unmatched_transactions`, `public.practice_totals`.
 
 ---
 
@@ -95,8 +97,14 @@ Two real unlocks, both recent.
 -- total signups + first-use events, lifetime and last 4 days
 select * from public.signup_metrics;
 
--- signin drop-off funnel (once US-12 ships)
+-- signin drop-off funnel (8 steps, zero-filled)
 select * from public.signin_funnel;
+
+-- paid users (founding members)
+select * from public.paid_users;
+
+-- unmatched paddle transactions (paid with emails not on platform)
+select * from public.unmatched_transactions;
 
 -- waitlist total (still-active subscribers only)
 select count(*) as waitlist_total
@@ -113,7 +121,7 @@ Pasting query output (not just a number) lets a judge verify against `public.use
 Honesty up front.
 
 - **No in-person interviews yet.** Waitlist self-selection is the only user signal. L2–L3 on pain.
-- **Paddle sandbox only.** Production keys blocked on KYC. Revenue-parameter scoring likely L1–L2 unless KYC closes during the sprint.
+- **Paddle live checkout shipped** (KYC closed during sprint). Signed webhook writes `paid_at` on match.
 - **Online-only.** No offline mode in POC. WASM pipeline deferred.
 - **DE ⇄ EN only.** The 30+ languages in the output picker are placeholders; only English and German work.
 - **No shareable artifact / virality loop.** Intentional — not a Virality-track submission. Practice totals are visible, not shareable.
