@@ -67,18 +67,6 @@
     display: flex; align-items: center; gap: 14px;
     font-size: 13.5px; color: var(--ink-soft);
   }
-  .sandbox-banner {
-    max-width: 640px; margin: 0 auto 48px;
-    background: var(--warn-soft);
-    border: 1px dashed var(--warn);
-    border-radius: 12px;
-    padding: 11px 16px;
-    font-size: 12.5px; color: var(--warn);
-    line-height: 1.5;
-  }
-  .sandbox-banner strong { color: var(--warn); font-weight: 700; }
-  .sandbox-banner code { font-family: ui-monospace, Menlo, monospace; background: rgba(166,122,63,0.12); padding: 1px 6px; border-radius: 4px; font-size: 11.5px; }
-  .sandbox-banner a { color: var(--warn); }
   .scarcity strong { color: var(--coral-deep); font-weight: 700; }
   .scarcity-icon {
     width: 34px; height: 34px; flex-shrink: 0;
@@ -222,10 +210,6 @@
       </div>
     </div>
 
-    <div class="sandbox-banner">
-      <strong>Test mode.</strong> Checkout is running in Paddle's sandbox — no real payment is taken. Use Paddle's <a href="https://developer.paddle.com/concepts/payment-methods/credit-debit-card#test-cards" rel="noopener">test card</a>: <code>4242 4242 4242 4242</code>, any future expiry, any CVC.
-    </div>
-
     <div class="plans">
       <!-- Free plan -->
       <div class="plan">
@@ -326,18 +310,17 @@
   </div>
 </footer>
 
-<!-- Paddle.js v2 — overlay checkout, sandbox mode.
-     To go live: (1) swap the two constants below for production values,
-     (2) change Paddle.Environment.set('sandbox') to .set('production'),
-     (3) remove the .sandbox-banner div above. -->
+<!-- Paddle.js v2 — overlay checkout, LIVE mode.
+     Production environment is Paddle's default, so no Environment.set() call.
+     FOUNDING_PRICE_ID below must be the live pri_* created in Paddle's
+     Catalog → Products → New. Starts with 'REPLACE_' until set; checkout
+     shows a graceful "not wired up yet" alert in that state. -->
 <script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
 <script>
-  // Paddle sandbox credentials. Client-side tokens are safe to expose —
-  // they can only open checkout for prices you've already created. To go
-  // live: create a live_ client-side token + a production price ID and
-  // swap these two constants (plus set Environment to 'production' below).
-  const PADDLE_CLIENT_TOKEN = 'test_f3f6caece40f3825ba0551bd962';
-  const FOUNDING_PRICE_ID   = 'pri_01kpy2f07fmxbpb2x8d0vae704';
+  // Client-side tokens are safe to expose — they can only open checkout for
+  // prices you've already created in Paddle's catalog.
+  const PADDLE_CLIENT_TOKEN = 'live_3e533c7e9ad537becab2244b58e';
+  const FOUNDING_PRICE_ID   = 'REPLACE_WITH_LIVE_PRICE_ID';
 
   const ctaBtn = document.getElementById('checkoutCta');
 
@@ -351,9 +334,9 @@
   if (!window.Paddle) {
     notConfigured('Paddle.js did not load');
   } else if (PADDLE_CLIENT_TOKEN.startsWith('REPLACE_') || FOUNDING_PRICE_ID.startsWith('REPLACE_')) {
-    notConfigured('sandbox credentials not set');
+    notConfigured('live price id not set');
   } else {
-    Paddle.Environment.set('sandbox');
+    // Production is Paddle's default env — no .set() call needed.
     Paddle.Initialize({
       token: PADDLE_CLIENT_TOKEN,
       eventCallback: function (data) {
