@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaya — create account</title>
+<meta name="description" content="Create your Kaya account.">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta name="theme-color" content="#EEE9DF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet">
+<style>
+  body { visibility: hidden; }
+  body.ready { visibility: visible; }
+
+  :root {
+    --jakarta: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --bg-page: #EEE9DF; --bg-card: #FBFAF5; --bg-alt: #F5F0E6;
+    --ink: #2A2A28; --ink-mute: #8E8676; --ink-soft: #5A4E42;
+    --sage: #6E8E63; --sage-deep: #4C6445; --sage-soft: rgba(154,172,146,0.16);
+    --coral: #E89179; --coral-deep: #B8644A; --coral-soft: rgba(232,145,121,0.14);
+    --warn: #A67A3F; --warn-soft: rgba(232,180,120,0.22);
+    --line: rgba(42,42,40,0.08); --line-strong: rgba(42,42,40,0.18);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--jakarta);
+    background: var(--bg-page);
+    color: var(--ink);
+    line-height: 1.55;
+    min-height: 100vh;
+    padding: 20px 16px 60px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .container { max-width: 460px; margin: 0 auto; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; color: var(--ink); text-decoration: none; letter-spacing: -0.02em; }
+  .brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--sage); box-shadow: 0 0 0 3px var(--sage-soft); }
+  .pill-tag { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--coral-soft); color: var(--coral-deep); }
+
+  h1 {
+    font-size: clamp(24px, 5vw, 30px);
+    font-weight: 700; letter-spacing: -0.02em; line-height: 1.15;
+    margin-bottom: 8px;
+  }
+  h1 em { font-style: italic; font-weight: 500; color: var(--sage-deep); }
+  .lede { font-size: 14.5px; color: var(--ink-soft); margin-bottom: 26px; max-width: 400px; }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 26px 22px;
+  }
+
+  .field { display: block; margin-bottom: 16px; }
+  .field label {
+    display: block; font-size: 13px; font-weight: 600;
+    color: var(--ink); margin-bottom: 8px;
+    letter-spacing: -0.005em;
+  }
+  .field input {
+    width: 100%;
+    padding: 13px 14px;
+    font-family: var(--jakarta);
+    font-size: 16px;
+    background: var(--bg-page);
+    color: var(--ink);
+    border: 1px solid var(--line-strong);
+    border-radius: 11px;
+    transition: border-color 0.15s;
+  }
+  .field input:focus { outline: none; border-color: var(--sage); }
+  .field input:disabled { opacity: 0.55; cursor: wait; }
+  .field input::placeholder { color: var(--ink-mute); opacity: 0.65; }
+  .field .hint { display: block; font-size: 12px; color: var(--ink-mute); margin-top: 6px; line-height: 1.45; }
+
+  .code-input {
+    letter-spacing: 0.32em;
+    text-align: center;
+    font-size: 22px !important;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 100%;
+    padding: 13px 18px;
+    font-family: var(--jakarta);
+    font-size: 15px; font-weight: 700;
+    color: var(--bg-card); background: var(--sage-deep);
+    border: none; border-radius: 11px;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.12s;
+    letter-spacing: -0.005em;
+  }
+  .btn:hover:not(:disabled) { background: var(--ink); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.55; cursor: wait; }
+
+  .link-btn {
+    background: none; border: none; padding: 0;
+    color: var(--sage-deep); font-family: var(--jakarta);
+    font-size: 13.5px; font-weight: 600;
+    cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+  }
+  .link-btn:hover { color: var(--ink); }
+  .link-btn:disabled { opacity: 0.5; cursor: wait; text-decoration: none; }
+
+  .alt-row {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 16px; font-size: 13px; color: var(--ink-mute); gap: 12px;
+  }
+  .alt-row a { color: var(--sage-deep); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .alt-row a:hover { color: var(--ink); }
+
+  .msg {
+    padding: 11px 14px;
+    border-radius: 10px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    margin-bottom: 14px;
+  }
+  .msg--info  { background: var(--sage-soft);  color: var(--sage-deep); border: 1px solid rgba(110,142,99,0.2); }
+  .msg--error { background: var(--coral-soft); color: var(--coral-deep); border: 1px solid rgba(184,100,74,0.2); }
+  .msg--hidden { display: none; }
+
+  .footer-note { font-size: 12px; color: var(--ink-mute); margin-top: 22px; text-align: center; }
+  .footer-note a { color: var(--ink-soft); text-decoration: underline; text-underline-offset: 2px; }
+
+  .blocker { text-align: center; padding: 6px 2px 2px; }
+  .blocker h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.015em; margin-bottom: 10px; }
+  .blocker p  { font-size: 14.5px; color: var(--ink-soft); margin-bottom: 22px; line-height: 1.55; }
+  .blocker .btn { max-width: 280px; margin: 0 auto; }
+</style>
+</head>
+<body>
+
+<!--
+POC findings 2026-04-24 (Supabase Auth HTTP API):
+- POST /auth/v1/signup on NEW email: 200 with user + session (auto-confirm appears ON in this project).
+  If project is reconfigured to require email confirmation, session will be null until verifyOtp succeeds.
+- Duplicate signup: 422 { error_code: "user_already_exists" } — caught and surfaced as friendly msg.
+- Weak password: 422 { error_code: "weak_password", weak_password: { reasons: ["length"] } }. Min in Supabase default is 6; we enforce 8 client-side.
+- Invalid email format: 400 { error_code: "validation_failed" }.
+- POST /auth/v1/verify with bad code: 403 { error_code: "otp_expired", msg: "Token has expired or is invalid" }.
+- verifyOtp type 'email' is the correct type for post-signup email confirmation.
+SDK surfaces error_code on thrown error's .code field (supabase-js v2).
+-->
+
+<div class="container">
+  <div class="topbar">
+    <a href="/" class="brand"><span class="dot"></span>Kaya</a>
+    <span class="pill-tag">Early POC</span>
+  </div>
+
+  <h1 id="title">Create your <em>Kaya</em> account.</h1>
+  <p class="lede" id="lede">Takes about a minute. You'll verify with a code we email you.</p>
+
+  <div class="card" id="card">
+    <div id="msg" class="msg msg--hidden" role="status" aria-live="polite"></div>
+
+    <!-- Step 1: email + password -->
+    <form id="signupForm" novalidate>
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="email" inputmode="email"
+               placeholder="you@example.com" required>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="new-password"
+               placeholder="At least 8 characters" minlength="8" required>
+        <span class="hint">At least 8 characters.</span>
+      </div>
+      <div class="field">
+        <label for="confirmPassword">Confirm password</label>
+        <input id="confirmPassword" type="password" autocomplete="new-password"
+               placeholder="Re-enter your password" minlength="8" required>
+      </div>
+      <button type="submit" class="btn" id="signupBtn">Create account</button>
+      <div class="alt-row">
+        <span>Already have an account?</span>
+        <a href="/app/signin/">Sign in</a>
+      </div>
+    </form>
+
+    <!-- Step 2: OTP -->
+    <form id="verifyForm" style="display:none" novalidate>
+      <p class="lede" style="margin-bottom:18px; margin-top:-4px">
+        We sent you a 6-digit code. Enter it to verify your email.
+      </p>
+      <div class="field">
+        <label for="code">6-digit code</label>
+        <input id="code" type="text"
+               autocomplete="one-time-code" inputmode="numeric"
+               pattern="[0-9]{6}" maxlength="6" class="code-input"
+               placeholder="000000" required>
+        <span class="hint">Check your inbox (and spam). Code is for <span id="codeEmail"></span>.</span>
+      </div>
+      <button type="submit" class="btn" id="verifyBtn">Verify email</button>
+      <div class="alt-row">
+        <button type="button" class="link-btn" id="resendBtn">Resend code</button>
+        <button type="button" class="link-btn" id="changeEmailBtn">Change email</button>
+      </div>
+    </form>
+  </div>
+
+  <p class="footer-note">
+    By creating an account you agree to our <a href="/terms.html">terms</a> and <a href="/privacy.html">privacy policy</a>.
+  </p>
+</div>
+
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+// ---------- telemetry (fire-and-forget) ----------
+function getAnonId() {
+  try {
+    let id = localStorage.getItem('kaya.anon_session_id');
+    if (!id) {
+      id = (crypto.randomUUID && crypto.randomUUID()) ||
+           ('a-' + Math.random().toString(36).slice(2) + Date.now().toString(36));
+      localStorage.setItem('kaya.anon_session_id', id);
+    }
+    return id;
+  } catch { return 'anon-nostorage'; }
+}
+function track(event_type, extra = {}) {
+  try {
+    fetch('/api/signin-event', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ anon_session_id: getAnonId(), event_type, ...extra }),
+    }).catch(() => {});
+  } catch {}
+}
+
+// ---------- DOM ----------
+const card         = document.getElementById('card');
+const signupForm   = document.getElementById('signupForm');
+const verifyForm   = document.getElementById('verifyForm');
+const emailEl      = document.getElementById('email');
+const pwEl         = document.getElementById('password');
+const pw2El        = document.getElementById('confirmPassword');
+const codeEl       = document.getElementById('code');
+const codeEmailEl  = document.getElementById('codeEmail');
+const signupBtn    = document.getElementById('signupBtn');
+const verifyBtn    = document.getElementById('verifyBtn');
+const resendBtn    = document.getElementById('resendBtn');
+const changeBtn    = document.getElementById('changeEmailBtn');
+const msgEl        = document.getElementById('msg');
+const titleEl      = document.getElementById('title');
+const ledeEl       = document.getElementById('lede');
+
+function showMsg(text, kind = 'info') {
+  msgEl.className = `msg msg--${kind}`;
+  msgEl.textContent = text;
+}
+function clearMsg() { msgEl.className = 'msg msg--hidden'; msgEl.textContent = ''; }
+
+function renderBlocker() {
+  titleEl.innerHTML = `You're on the <em>waitlist</em> for Kaya.`;
+  ledeEl.textContent = '';
+  card.innerHTML = `
+    <div class="blocker">
+      <h2 role="status" tabindex="-1">Account created.</h2>
+      <p>We'll email you the moment your access is ready. No action needed from you right now.</p>
+      <a href="/" class="btn">&larr; Back to kayacare.app</a>
+    </div>`;
+  // Move focus to the heading so screen readers announce the state change.
+  const heading = card.querySelector('.blocker h2');
+  if (heading) heading.focus();
+}
+
+// Map Supabase rate-limit / abuse error codes to a friendly, consistent message.
+function mapRateLimitMsg(code) {
+  if (code === 'over_email_send_rate_limit' ||
+      code === 'too_many_requests' ||
+      code === 'user_banned') {
+    return 'Too many attempts. Try again in a few minutes.';
+  }
+  return null;
+}
+
+let supabase = null;
+let currentEmail = '';
+
+// ---------- bootstrap ----------
+try {
+  const cfg = await fetch('/api/config').then(r => r.json());
+  if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) throw new Error('config_missing');
+  supabase = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
+    auth: { persistSession: true, autoRefreshToken: true },
+  });
+
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session) {
+    const whitelisted = await checkWhitelisted(session.user.id);
+    if (whitelisted) {
+      window.location.replace('/app/');
+    } else {
+      renderBlocker();
+      document.body.classList.add('ready');
+    }
+  } else {
+    document.body.classList.add('ready');
+  }
+} catch (err) {
+  console.error('[kaya] signup bootstrap failed', err);
+  document.body.classList.add('ready');
+  showMsg("Can't reach the sign-up service right now. Reload and try again.", 'error');
+  signupBtn.disabled = true;
+}
+
+async function checkWhitelisted(userId) {
+  try {
+    const { data: profile } = await supabase
+      .from('users')
+      .select('whitelisted_at')
+      .eq('auth_user_id', userId)
+      .maybeSingle();
+    return !!profile?.whitelisted_at;
+  } catch (err) {
+    console.warn('[kaya] whitelist check failed', err?.message);
+    return false;
+  }
+}
+
+// ---------- step 1: create account ----------
+signupForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (signupBtn.disabled) return;
+  clearMsg();
+
+  const email    = emailEl.value.trim().toLowerCase();
+  const password = pwEl.value;
+  const confirm  = pw2El.value;
+
+  if (!email || !email.includes('@') || !email.includes('.')) {
+    showMsg('Please enter a valid email.', 'error');
+    return;
+  }
+  if (password.length < 8) {
+    showMsg('Password needs at least 8 characters.', 'error');
+    return;
+  }
+  if (password !== confirm) {
+    showMsg('Passwords don\'t match.', 'error');
+    return;
+  }
+
+  signupBtn.disabled = true;
+  signupBtn.textContent = 'Creating account…';
+  [emailEl, pwEl, pw2El].forEach(el => el.disabled = true);
+
+  track('signup_email_submitted');
+
+  try {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: window.location.origin + '/app/signup/',
+      },
+    });
+
+    if (error) {
+      const code = (error.code || '').toString();
+      let userMsg = error.message || 'Couldn\'t create your account — try again.';
+      const rateMsg = mapRateLimitMsg(code);
+      if (rateMsg) {
+        userMsg = rateMsg;
+      } else if (code === 'user_already_exists' || /already\s*registered/i.test(error.message || '')) {
+        userMsg = 'An account with this email already exists. Try signing in.';
+      } else if (code === 'weak_password') {
+        userMsg = 'That password is too weak. Use at least 8 characters with a mix.';
+      } else if (code === 'validation_failed') {
+        userMsg = 'That email looks off. Check for typos.';
+      }
+      showMsg(userMsg, 'error');
+      return;
+    }
+
+    // signUp resolved without error — password has now been accepted by Supabase.
+    // Emit signup_password_set here (not alongside signup_email_submitted) so the
+    // funnel signal isn't a duplicate of step 1.
+    track('signup_password_set');
+
+    // Success: move to OTP step. Note: under auto-confirm config the user may already
+    // have a session at this point — we still show the OTP screen for UX consistency,
+    // but if the session is live and we detect it, we skip ahead.
+    currentEmail = email;
+
+    if (data?.session?.user?.id) {
+      // Already confirmed (auto-confirm ON). We emit signup_email_verified here even
+      // though the user never typed a code — the contract is "email is verified,"
+      // not "user completed an OTP flow," and we need the funnel signal either way.
+      track('signup_email_verified');
+      const whitelisted = await checkWhitelisted(data.session.user.id);
+      if (whitelisted) window.location.replace('/app/');
+      else renderBlocker();
+      return;
+    }
+
+    codeEmailEl.textContent = email;
+    signupForm.style.display = 'none';
+    verifyForm.style.display = 'block';
+    showMsg(`Code sent to ${email}. It can take 30 seconds to arrive.`, 'info');
+    codeEl.focus();
+  } catch (err) {
+    console.error('[kaya] signUp threw', err);
+    showMsg('Couldn\'t create your account — try again in a moment.', 'error');
+  } finally {
+    signupBtn.disabled = false;
+    signupBtn.textContent = 'Create account';
+    [emailEl, pwEl, pw2El].forEach(el => el.disabled = false);
+  }
+});
+
+// ---------- step 2: verify OTP ----------
+verifyForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (verifyBtn.disabled) return;
+  clearMsg();
+
+  const token = codeEl.value.trim();
+  if (!/^\d{6}$/.test(token)) {
+    showMsg('The code is 6 digits. Check your email again.', 'error');
+    return;
+  }
+
+  verifyBtn.disabled = true;
+  verifyBtn.textContent = 'Verifying…';
+  codeEl.disabled = true;
+
+  try {
+    const { data, error } = await supabase.auth.verifyOtp({
+      email: currentEmail,
+      token,
+      type: 'email',
+    });
+    if (error) {
+      const code = (error.code || '').toString();
+      let userMsg = error.message || 'Couldn\'t verify that code.';
+      const rateMsg = mapRateLimitMsg(code);
+      if (rateMsg) {
+        userMsg = rateMsg;
+      } else if (code === 'otp_expired') {
+        userMsg = 'That code is wrong or expired. Try "Resend code" below.';
+      }
+      showMsg(userMsg, 'error');
+      return;
+    }
+
+    track('signup_email_verified');
+
+    const userId = data?.session?.user?.id || data?.user?.id;
+    if (!userId) {
+      showMsg('Verified, but we couldn\'t start your session. Try signing in.', 'error');
+      return;
+    }
+    const whitelisted = await checkWhitelisted(userId);
+    if (whitelisted) {
+      showMsg('Verified. Redirecting…', 'info');
+      setTimeout(() => window.location.replace('/app/'), 300);
+    } else {
+      renderBlocker();
+    }
+  } catch (err) {
+    console.error('[kaya] verifyOtp threw', err);
+    showMsg('Couldn\'t verify the code — try again in a moment.', 'error');
+  } finally {
+    verifyBtn.disabled = false;
+    verifyBtn.textContent = 'Verify email';
+    codeEl.disabled = false;
+  }
+});
+
+// ---------- resend code ----------
+resendBtn.addEventListener('click', async () => {
+  if (!currentEmail) return;
+  clearMsg();
+  resendBtn.disabled = true;
+  resendBtn.textContent = 'Sending…';
+  try {
+    // auth.resend is the correct API for re-issuing the signup OTP. Re-calling
+    // signUp for an existing user throws user_already_exists — the user would
+    // have thought the code was resent when it wasn't.
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: currentEmail,
+    });
+    if (error) {
+      const code = (error.code || '').toString();
+      const rateMsg = mapRateLimitMsg(code);
+      if (rateMsg) {
+        showMsg(rateMsg, 'error');
+        return;
+      }
+      throw error;
+    }
+    showMsg(`New code sent to ${currentEmail}.`, 'info');
+  } catch (err) {
+    console.error('[kaya] resend failed', err);
+    showMsg('Couldn\'t resend. Try again in a moment.', 'error');
+  } finally {
+    resendBtn.disabled = false;
+    resendBtn.textContent = 'Resend code';
+  }
+});
+
+// ---------- change email ----------
+changeBtn.addEventListener('click', () => {
+  clearMsg();
+  verifyForm.style.display = 'none';
+  signupForm.style.display = 'block';
+  codeEl.value = '';
+  currentEmail = '';
+  emailEl.focus();
+});
+</script>
+
+</body>
+</html>

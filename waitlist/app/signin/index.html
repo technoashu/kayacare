@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kaya — sign in</title>
-<meta name="description" content="Sign in to Kaya with a one-time code sent to your email.">
+<meta name="description" content="Sign in to Kaya with your email and password.">
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <meta name="theme-color" content="#EEE9DF">
@@ -12,6 +12,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet">
 <style>
+  /* FOUC prevention — body unhidden after auth decision */
+  body { visibility: hidden; }
+  body.ready { visibility: visible; }
+
   :root {
     --jakarta: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
     --bg-page: #EEE9DF; --bg-card: #FBFAF5; --bg-alt: #F5F0E6;
@@ -74,15 +78,6 @@
   .field input::placeholder { color: var(--ink-mute); opacity: 0.65; }
   .field .hint { display: block; font-size: 12px; color: var(--ink-mute); margin-top: 6px; line-height: 1.45; }
 
-  /* Code input — larger, monospace-ish, tracks wide */
-  .code-input {
-    letter-spacing: 0.32em;
-    text-align: center;
-    font-size: 22px !important;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-
   .btn {
     display: inline-flex; align-items: center; justify-content: center;
     width: 100%;
@@ -106,12 +101,14 @@
     cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
   }
   .link-btn:hover { color: var(--ink); }
-  .link-btn:disabled { opacity: 0.5; cursor: wait; text-decoration: none; }
 
   .alt-row {
     display: flex; justify-content: space-between; align-items: center;
     margin-top: 16px; font-size: 13px; color: var(--ink-mute);
+    gap: 12px;
   }
+  .alt-row a { color: var(--sage-deep); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .alt-row a:hover { color: var(--ink); }
 
   .msg {
     padding: 11px 14px;
@@ -120,15 +117,38 @@
     line-height: 1.45;
     margin-bottom: 14px;
   }
-  .msg--info  { background: var(--sage-soft);  color: var(--sage-deep); border: 1px solid rgba(110,142,99,0.2); }
-  .msg--error { background: var(--coral-soft); color: var(--coral-deep); border: 1px solid rgba(184,100,74,0.2); }
-  .msg--hidden { display: none; }
+  .msg--info    { background: var(--sage-soft);  color: var(--sage-deep); border: 1px solid rgba(110,142,99,0.2); }
+  .msg--error   { background: var(--coral-soft); color: var(--coral-deep); border: 1px solid rgba(184,100,74,0.2); }
+  .msg--success { background: var(--sage-soft);  color: var(--sage-deep); border: 1px solid rgba(110,142,99,0.3); font-weight: 600; }
+  .msg--hidden  { display: none; }
 
   .footer-note { font-size: 12px; color: var(--ink-mute); margin-top: 22px; text-align: center; }
   .footer-note a { color: var(--ink-soft); text-decoration: underline; text-underline-offset: 2px; }
+
+  /* Blocker card for waitlisted-but-not-whitelisted users */
+  .blocker { text-align: center; padding: 6px 2px 2px; }
+  .blocker h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.015em; margin-bottom: 10px; }
+  .blocker p  { font-size: 14.5px; color: var(--ink-soft); margin-bottom: 22px; line-height: 1.55; }
+  .blocker .btn { max-width: 280px; margin: 0 auto; }
 </style>
 </head>
 <body>
+
+<!--
+POC findings 2026-04-24 (Supabase Auth HTTP API):
+- POST /auth/v1/signup on NEW email: 200 with { access_token, refresh_token, user, session-style fields }.
+  Under this project's config, email_confirmed_at is set immediately (auto-confirm appears ON) —
+  so a session is returned right away. If confirm-email is toggled ON in Supabase dashboard later,
+  session is null until user verifies; our signup flow still works because we call verifyOtp after.
+- POST /auth/v1/signup on DUPLICATE email: 422 { error_code: "user_already_exists", msg: "User already registered" }.
+- POST /auth/v1/token?grant_type=password with bad password: 400 { error_code: "invalid_credentials", msg: "Invalid login credentials" }.
+- Unverified-email sign-in error code is "email_not_confirmed" (not triggered under current auto-confirm config, but we match it anyway).
+- POST /auth/v1/recover: 200 with empty body. Non-existent emails also return 200 (intentional: doesn't leak user existence).
+- POST /auth/v1/verify with bad code: 403 { error_code: "otp_expired", msg: "Token has expired or is invalid" }.
+- Weak password signup: 422 { error_code: "weak_password" }.
+- Invalid email format: 400 { error_code: "validation_failed" }.
+The JS SDK surfaces error_code on the thrown error's .code field (supabase-js v2).
+-->
 
 <div class="container">
   <div class="topbar">
@@ -136,36 +156,27 @@
     <span class="pill-tag">Early POC</span>
   </div>
 
-  <h1>Sign in to <em>Kaya</em>.</h1>
-  <p class="lede">We'll email you a 6-digit code. No password, no account setup. One field, one tap.</p>
+  <h1 id="title">Sign in to <em>Kaya</em>.</h1>
+  <p class="lede" id="lede">Welcome back. Enter your email and password.</p>
 
-  <div class="card">
+  <div class="card" id="card">
     <div id="msg" class="msg msg--hidden" role="status" aria-live="polite"></div>
 
-    <!-- Step 1: Email -->
-    <form id="emailForm" novalidate>
+    <form id="signinForm" novalidate>
       <div class="field">
-        <label for="email">Your email</label>
+        <label for="email">Email</label>
         <input id="email" type="email" autocomplete="email" inputmode="email"
                placeholder="you@example.com" required>
-        <span class="hint">We'll send a 6-digit code. It expires in 1 hour.</span>
       </div>
-      <button type="submit" class="btn" id="sendBtn">Send code</button>
-    </form>
-
-    <!-- Step 2: OTP code -->
-    <form id="codeForm" style="display:none" novalidate>
       <div class="field">
-        <label for="code">Enter the 6-digit code</label>
-        <input id="code" type="text" autocomplete="one-time-code" inputmode="numeric"
-               pattern="[0-9]{6}" maxlength="6" class="code-input"
-               placeholder="000000" required>
-        <span class="hint">Check your inbox (and spam, if Supabase's default mail lands there).</span>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password"
+               placeholder="Your password" required>
       </div>
-      <button type="submit" class="btn" id="verifyBtn">Verify and sign in</button>
+      <button type="submit" class="btn" id="submitBtn">Sign in</button>
       <div class="alt-row">
-        <button type="button" class="link-btn" id="resendBtn">Resend code</button>
-        <button type="button" class="link-btn" id="changeEmailBtn">Change email</button>
+        <a href="/app/forgot-password/">Forgot password?</a>
+        <a href="/app/signup/">New here? Create an account</a>
       </div>
     </form>
   </div>
@@ -178,18 +189,37 @@
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const emailForm = document.getElementById('emailForm');
-const codeForm  = document.getElementById('codeForm');
-const emailEl   = document.getElementById('email');
-const codeEl    = document.getElementById('code');
-const sendBtn   = document.getElementById('sendBtn');
-const verifyBtn = document.getElementById('verifyBtn');
-const resendBtn = document.getElementById('resendBtn');
-const changeBtn = document.getElementById('changeEmailBtn');
-const msgEl     = document.getElementById('msg');
+// ---------- telemetry helpers (fire-and-forget) ----------
+function getAnonId() {
+  try {
+    let id = localStorage.getItem('kaya.anon_session_id');
+    if (!id) {
+      id = (crypto.randomUUID && crypto.randomUUID()) ||
+           ('a-' + Math.random().toString(36).slice(2) + Date.now().toString(36));
+      localStorage.setItem('kaya.anon_session_id', id);
+    }
+    return id;
+  } catch { return 'anon-nostorage'; }
+}
+function track(event_type, extra = {}) {
+  try {
+    fetch('/api/signin-event', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ anon_session_id: getAnonId(), event_type, ...extra }),
+    }).catch(() => {});
+  } catch { /* never let telemetry break auth */ }
+}
 
-let supabase = null;
-let currentEmail = '';
+// ---------- DOM handles ----------
+const card      = document.getElementById('card');
+const form      = document.getElementById('signinForm');
+const emailEl   = document.getElementById('email');
+const pwEl      = document.getElementById('password');
+const submitBtn = document.getElementById('submitBtn');
+const msgEl     = document.getElementById('msg');
+const titleEl   = document.getElementById('title');
+const ledeEl    = document.getElementById('lede');
 
 function showMsg(text, kind = 'info') {
   msgEl.className = `msg msg--${kind}`;
@@ -199,144 +229,146 @@ function clearMsg() {
   msgEl.className = 'msg msg--hidden';
   msgEl.textContent = '';
 }
-
-// Bootstrap: fetch config, init Supabase, handle already-signed-in case.
-(async () => {
-  try {
-    const cfg = await fetch('/api/config').then(r => r.json());
-    if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) throw new Error('config_missing');
-    supabase = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
-      auth: { persistSession: true, autoRefreshToken: true },
-    });
-
-    // If already signed in, send straight to consent (or translator if patient session exists).
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session) {
-      redirectAfterSignin();
-      return;
-    }
-  } catch (err) {
-    console.error('[kaya] signin bootstrap failed', err);
-    showMsg("Can't reach the sign-in service right now. Reload and try again.", 'error');
-    sendBtn.disabled = true;
-  }
-})();
-
-function redirectAfterSignin() {
-  // If a patient session is already on file (localStorage), skip consent.
-  try {
-    const raw = localStorage.getItem('kaya.session.v1');
-    if (raw) {
-      window.location.replace('/app/');
-      return;
-    }
-  } catch (_) { /* ignore */ }
-  window.location.replace('/app/consent/');
+function renderBlocker() {
+  titleEl.innerHTML = `You're on the <em>waitlist</em> for Kaya.`;
+  ledeEl.textContent = '';
+  card.innerHTML = `
+    <div class="blocker">
+      <h2 role="status" tabindex="-1">Thanks for signing up.</h2>
+      <p>We'll email you the moment your access is ready. No action needed from you right now.</p>
+      <a href="/" class="btn">&larr; Back to kayacare.app</a>
+    </div>`;
+  // The main msg region got wiped when we replaced #card.innerHTML. Move focus
+  // to the heading so screen readers announce this state change.
+  const heading = card.querySelector('.blocker h2');
+  if (heading) heading.focus();
 }
 
-// Step 1: send OTP
-emailForm.addEventListener('submit', async (e) => {
+// Map Supabase rate-limit / abuse error codes to a friendly, consistent message.
+function mapRateLimitMsg(code) {
+  if (code === 'over_email_send_rate_limit' ||
+      code === 'too_many_requests' ||
+      code === 'user_banned') {
+    return 'Too many attempts. Try again in a few minutes.';
+  }
+  return null;
+}
+
+// ---------- bootstrap ----------
+let supabase = null;
+
+try {
+  const cfg = await fetch('/api/config').then(r => r.json());
+  if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) throw new Error('config_missing');
+  supabase = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
+    auth: { persistSession: true, autoRefreshToken: true },
+  });
+
+  // One-line success banner from /app/forgot-password/
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('reset') === 'ok') {
+    showMsg('Password updated. Sign in with your new password.', 'success');
+  }
+
+  // If already signed in, whitelist-check and redirect.
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session) {
+    const whitelisted = await checkWhitelisted(session.user.id);
+    if (whitelisted) {
+      window.location.replace('/app/');
+    } else {
+      renderBlocker();
+      document.body.classList.add('ready');
+    }
+  } else {
+    document.body.classList.add('ready');
+  }
+} catch (err) {
+  console.error('[kaya] signin bootstrap failed', err);
+  document.body.classList.add('ready');
+  showMsg("Can't reach the sign-in service right now. Reload and try again.", 'error');
+  submitBtn.disabled = true;
+}
+
+async function checkWhitelisted(userId) {
+  try {
+    const { data: profile } = await supabase
+      .from('users')
+      .select('whitelisted_at')
+      .eq('auth_user_id', userId)
+      .maybeSingle();
+    return !!profile?.whitelisted_at;
+  } catch (err) {
+    console.warn('[kaya] whitelist check failed', err?.message);
+    return false;
+  }
+}
+
+// ---------- submit ----------
+form.addEventListener('submit', async (e) => {
   e.preventDefault();
+  // Double-submit guard: if a submit is already mid-flight, ignore this one.
+  if (submitBtn.disabled) return;
   clearMsg();
+
   const email = emailEl.value.trim().toLowerCase();
-  if (!email || !email.includes('@')) {
+  const password = pwEl.value;
+
+  if (!email || !email.includes('@') || !email.includes('.')) {
     showMsg('Please enter a valid email.', 'error');
     return;
   }
-  sendBtn.disabled = true;
-  sendBtn.textContent = 'Sending…';
-  try {
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: {
-        shouldCreateUser: true,
-        // If the user clicks the link in the email instead of typing the code,
-        // send them back here — the SDK auto-processes the hash tokens on load.
-        emailRedirectTo: window.location.origin + '/app/signin/',
-      },
-    });
-    if (error) throw error;
-    currentEmail = email;
-    emailForm.style.display = 'none';
-    codeForm.style.display  = 'block';
-    showMsg(`Code sent to ${email}. It can take 30 seconds to arrive.`, 'info');
-    codeEl.focus();
-  } catch (err) {
-    console.error('[kaya] signInWithOtp failed', err);
-    const msg = err?.message || 'Could not send the code. Try again in a moment.';
-    showMsg(msg, 'error');
-  } finally {
-    sendBtn.disabled = false;
-    sendBtn.textContent = 'Send code';
-  }
-});
-
-// Step 2: verify OTP
-codeForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  clearMsg();
-  const token = codeEl.value.trim();
-  if (!/^\d{6}$/.test(token)) {
-    showMsg('The code is 6 digits. Check your email again.', 'error');
+  if (!password) {
+    showMsg('Please enter your password.', 'error');
     return;
   }
-  verifyBtn.disabled = true;
-  verifyBtn.textContent = 'Verifying…';
-  try {
-    const { data, error } = await supabase.auth.verifyOtp({
-      email: currentEmail,
-      token,
-      type: 'email',
-    });
-    if (error) throw error;
-    if (!data?.session) throw new Error('no_session');
-    showMsg('Signed in. Redirecting…', 'info');
-    setTimeout(redirectAfterSignin, 400);
-  } catch (err) {
-    console.error('[kaya] verifyOtp failed', err);
-    const msg = err?.message?.includes('expired') || err?.message?.includes('invalid')
-      ? 'That code is wrong or expired. Try "Resend code" below.'
-      : (err?.message || 'Could not verify the code. Try again.');
-    showMsg(msg, 'error');
-  } finally {
-    verifyBtn.disabled = false;
-    verifyBtn.textContent = 'Verify and sign in';
-  }
-});
 
-// Resend
-resendBtn.addEventListener('click', async () => {
-  if (!currentEmail) return;
-  clearMsg();
-  resendBtn.disabled = true;
-  resendBtn.textContent = 'Sending…';
-  try {
-    const { error } = await supabase.auth.signInWithOtp({
-      email: currentEmail,
-      options: {
-        shouldCreateUser: true,
-        emailRedirectTo: window.location.origin + '/app/signin/',
-      },
-    });
-    if (error) throw error;
-    showMsg(`New code sent to ${currentEmail}.`, 'info');
-  } catch (err) {
-    console.error('[kaya] resend failed', err);
-    showMsg(err?.message || 'Could not resend. Try again in a moment.', 'error');
-  } finally {
-    resendBtn.disabled = false;
-    resendBtn.textContent = 'Resend code';
-  }
-});
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Signing in…';
+  emailEl.disabled = true;
+  pwEl.disabled = true;
 
-// Change email
-changeBtn.addEventListener('click', () => {
-  clearMsg();
-  codeForm.style.display  = 'none';
-  emailForm.style.display = 'block';
-  codeEl.value = '';
-  currentEmail = '';
-  emailEl.focus();
+  track('signin_attempted');
+
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      const code = (error.code || error.name || '').toString().slice(0, 64);
+      track('signin_failed', { failure_reason: code || 'unknown' });
+
+      let userMsg = 'Couldn\'t sign in — try again in a moment.';
+      const rateMsg = mapRateLimitMsg(code);
+      if (rateMsg) {
+        userMsg = rateMsg;
+      } else if (code === 'invalid_credentials' || /invalid.*credentials/i.test(error.message || '')) {
+        userMsg = 'Incorrect email or password.';
+      } else if (code === 'email_not_confirmed' || /email.*not.*confirmed/i.test(error.message || '')) {
+        userMsg = 'Check your inbox — your email isn\'t verified yet.';
+      }
+      showMsg(userMsg, 'error');
+      return;
+    }
+
+    track('signin_succeeded');
+
+    const userId = data?.session?.user?.id || data?.user?.id;
+    const whitelisted = await checkWhitelisted(userId);
+    if (whitelisted) {
+      showMsg('Signed in. Redirecting…', 'info');
+      setTimeout(() => window.location.replace('/app/'), 300);
+    } else {
+      renderBlocker();
+    }
+  } catch (err) {
+    console.error('[kaya] signInWithPassword threw', err);
+    track('signin_failed', { failure_reason: 'network_or_unknown' });
+    showMsg('Couldn\'t sign in — try again in a moment.', 'error');
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Sign in';
+    emailEl.disabled = false;
+    pwEl.disabled = false;
+  }
 });
 </script>
 
