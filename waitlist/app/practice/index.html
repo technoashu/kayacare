@@ -1,4 +1,27 @@
 <!doctype html>
+<!--
+  Kaya — practice (live, v2).
+
+  Promoted from the /app/practice-preview/ POC on 2026-04-24. Reuses the POC's
+  flip-card / mic / /10 scoring UX. Key differences from the POC:
+    - Full deck imported from ./phrases.js (PRACTICE_PHRASES, 18 curated
+      caregiver phrases, categories: Handover / Symptoms / Medication /
+      Mobility / Emergency).
+    - Shuffled per page load (Fisher–Yates) so caregivers don't always start
+      on Handover.
+    - Server-side score persistence: after /api/practice-score returns,
+      fire-and-forget POST to /api/practice-record (auth-gated). Totals
+      survive across devices via public.practice_attempts.
+    - Score strip reads from public.practice_totals on page load, then
+      optimistically bumps the local cached values per scored card so the
+      UI doesn't wait on a server round trip.
+
+  phrases.js shape (confirmed 2026-04-24):
+    { id, category, de, en, tip }   — 18 entries, no `difficulty` field.
+
+  practice_totals raw numbers are sums of 0–100 scores; we display them as
+  `Math.round(raw / 10)` to match the per-card /10 score tile.
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -14,6 +37,7 @@
 <style>
   :root {
     --jakarta: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
     --bg-page: #EEE9DF;
     --bg-card: #FBFAF5;
     --bg-alt: #F5F0E6;
@@ -43,7 +67,9 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
-  .container { max-width: 500px; margin: 0 auto; }
+  .container { max-width: 560px; margin: 0 auto; }
+
+  /* Topbar */
   .topbar {
     display: flex; align-items: center; justify-content: space-between;
     margin-bottom: 22px;
@@ -58,11 +84,6 @@
     background: var(--sage);
     box-shadow: 0 0 0 3px var(--sage-soft);
   }
-  .pill-tag {
-    font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700;
-    padding: 4px 10px; border-radius: 999px;
-    background: var(--coral-soft); color: var(--coral-deep);
-  }
   .topbar-right { display: inline-flex; align-items: center; gap: 10px; }
   .signout-btn {
     background: none; border: none; padding: 4px 2px;
@@ -72,72 +93,21 @@
     transition: color 0.15s;
   }
   .signout-btn:hover { color: var(--ink); }
-  .session-banner {
-    display: flex; align-items: center; gap: 12px;
-    padding: 10px 14px;
-    border-radius: 12px;
-    margin-bottom: 14px;
-    font-size: 13px;
-  }
-  .session-banner--active {
-    background: var(--sage-soft);
-    border: 1px solid var(--sage);
-    color: var(--sage-deep);
-  }
-  .session-banner--inactive {
-    background: var(--bg-card);
-    border: 1px dashed var(--line-strong);
-    color: var(--ink-mute);
-  }
-  .session-banner__icon {
-    width: 28px; height: 28px; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center;
-    border-radius: 50%;
-  }
-  .session-banner--active   .session-banner__icon { background: var(--sage); color: var(--bg-card); }
-  .session-banner--inactive .session-banner__icon { background: rgba(42,42,40,0.05); color: var(--ink-mute); }
-  .session-banner__icon svg { width: 13px; height: 13px; }
-  .session-banner__main { flex: 1; line-height: 1.35; }
-  .session-banner__label { font-weight: 700; font-size: 13px; letter-spacing: -0.005em; }
-  .session-banner__sub   { font-size: 11.5px; opacity: 0.82; margin-top: 1px; letter-spacing: 0.02em; }
-  .session-banner__timer { font-variant-numeric: tabular-nums; }
-  .session-banner__cta {
-    padding: 7px 12px;
-    font-family: var(--jakarta);
-    font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
-    border: none; border-radius: 8px;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background 0.15s, color 0.15s;
-  }
-  .session-banner--active   .session-banner__cta { background: var(--sage-deep); color: var(--bg-card); }
-  .session-banner--active   .session-banner__cta:hover { background: var(--ink); }
-  .session-banner--inactive .session-banner__cta { background: var(--sage); color: var(--bg-card); }
-  .session-banner--inactive .session-banner__cta:hover { background: var(--sage-deep); }
 
-  .mode-nav {
-    display: inline-flex;
+  /* Score strip */
+  .score-strip {
+    display: flex; gap: 18px; align-items: center;
+    padding: 10px 14px;
     background: var(--bg-card);
     border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 4px;
-    margin-bottom: 20px;
-    font-size: 13px;
-    gap: 2px;
-  }
-  .mode-nav a {
-    padding: 8px 14px;
+    border-radius: 10px;
+    margin-bottom: 18px;
+    font-size: 12px;
     color: var(--ink-soft);
-    font-weight: 600;
-    font-size: 13px;
-    letter-spacing: 0.02em;
-    border-radius: 8px;
-    text-decoration: none;
+    letter-spacing: 0.01em;
   }
-  .mode-nav a.active {
-    background: var(--sage);
-    color: var(--bg-card);
-  }
+  .score-strip strong { color: var(--ink); font-weight: 700; }
+  .score-strip .dot-sep { color: var(--ink-mute); }
 
   h1 {
     font-size: clamp(22px, 4.6vw, 28px);
@@ -147,87 +117,114 @@
     margin-bottom: 6px;
   }
   h1 em { font-style: italic; font-weight: 500; color: var(--sage-deep); }
-  .lede { font-size: 14px; color: var(--ink-soft); margin-bottom: 22px; max-width: 420px; }
+  .lede { font-size: 14px; color: var(--ink-soft); margin-bottom: 22px; max-width: 460px; font-style: italic; }
 
-  .progress-bar {
-    background: var(--bg-card);
-    border: 1px solid var(--line);
-    border-radius: 99px;
-    height: 8px;
+  /* ============ Flip card stage ============ */
+  .flip-stage {
+    perspective: 1400px;
     margin-bottom: 18px;
-    overflow: hidden;
   }
-  .progress-fill {
-    height: 100%;
-    background: var(--sage);
-    transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  .flip-card {
+    position: relative;
+    width: 100%;
+    transform-style: preserve-3d;
+    transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    min-height: 420px;
   }
-  .progress-label {
-    display: flex; justify-content: space-between; align-items: center;
-    font-size: 12px; color: var(--ink-mute);
-    margin-bottom: 10px;
-    letter-spacing: 0.02em;
-  }
-  .cat-badge {
-    font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700;
-    padding: 3px 9px; border-radius: 99px;
-    background: var(--sage-soft); color: var(--sage-deep);
-  }
+  .flip-card.is-flipped { transform: rotateY(180deg); }
 
-  .drill-card {
+  .face {
+    position: absolute; inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
     background: var(--bg-card);
     border: 1px solid var(--line);
+    border-left: 4px solid var(--sage);
     border-radius: 18px;
-    padding: 24px 22px;
-    margin-bottom: 16px;
+    padding: 22px 22px 20px;
+    display: flex;
+    flex-direction: column;
   }
-  .prompt-title {
-    font-size: 13px; color: var(--ink-mute);
-    margin-bottom: 14px;
-    letter-spacing: 0.01em;
+  .face--back { transform: rotateY(180deg); }
+
+  .card-label {
+    font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase; font-weight: 700;
+    color: var(--ink-mute);
+    margin-bottom: 18px;
   }
-  .play-btn {
-    width: 100%;
-    padding: 18px;
-    display: inline-flex; align-items: center; justify-content: center; gap: 12px;
-    background: var(--sage);
-    color: var(--bg-card);
+
+  .de-phrase {
+    font-size: clamp(22px, 4.4vw, 26px);
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    margin-bottom: 20px;
+    flex: 0 0 auto;
+  }
+
+  .hear-btn {
+    align-self: flex-start;
+    padding: 10px 16px;
+    display: inline-flex; align-items: center; gap: 9px;
+    background: var(--sage-soft);
+    color: var(--sage-deep);
     font-family: var(--jakarta);
     font-weight: 600;
-    font-size: 15px;
-    letter-spacing: -0.005em;
-    border: none;
-    border-radius: 14px;
+    font-size: 13px;
+    border: 1px solid rgba(110,142,99,0.22);
+    border-radius: 10px;
     cursor: pointer;
-    transition: background 0.15s, transform 0.15s;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+    margin-bottom: 18px;
   }
-  .play-btn:hover { background: var(--sage-deep); transform: translateY(-1px); }
-  .play-btn svg { width: 22px; height: 22px; }
-  .play-btn[data-state="playing"] {
-    background: var(--sage-deep);
-    animation: play-pulse 1.2s ease-out infinite;
+  .hear-btn:hover { background: var(--sage); color: var(--bg-card); border-color: var(--sage); }
+  .hear-btn svg { width: 14px; height: 14px; }
+  .hear-btn[data-state="loading"],
+  .hear-btn[data-state="playing"] {
+    background: var(--sage); color: var(--bg-card); border-color: var(--sage);
   }
-  @keyframes play-pulse {
-    0%   { box-shadow: 0 0 0 0 rgba(76,100,69,0.35); }
-    100% { box-shadow: 0 0 0 14px rgba(76,100,69,0); }
-  }
-  .replay-hint {
-    margin-top: 8px;
-    font-size: 12px;
-    color: var(--ink-mute);
-    text-align: center;
-  }
+  .hear-btn[data-state="playing"] svg { animation: wave 0.7s ease-in-out infinite; }
+  @keyframes wave { 50% { transform: scale(1.18); } }
 
-  .answer-block { margin-top: 20px; }
   .answer-label {
     font-size: 13px;
     color: var(--ink-soft);
     margin-bottom: 8px;
     font-weight: 500;
   }
+  .mic-btn {
+    display: flex; align-items: center; justify-content: center;
+    gap: 10px;
+    width: 100%;
+    padding: 14px;
+    margin-bottom: 10px;
+    background: var(--sage);
+    color: var(--bg-card);
+    border: 1px solid var(--sage-deep);
+    border-radius: 14px;
+    font-family: var(--jakarta);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.12s;
+  }
+  .mic-btn:hover:not(:disabled) { background: var(--sage-deep); transform: translateY(-1px); }
+  .mic-btn:disabled { opacity: 0.6; cursor: wait; transform: none; }
+  .mic-btn svg { width: 20px; height: 20px; }
+  .mic-btn[data-state="recording"] {
+    background: var(--coral); border-color: var(--coral-deep);
+    animation: mic-pulse 1.4s ease-out infinite;
+  }
+  @keyframes mic-pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(232,145,121,0.55); }
+    70%  { box-shadow: 0 0 0 12px rgba(232,145,121,0); }
+    100% { box-shadow: 0 0 0 0 rgba(232,145,121,0); }
+  }
+
   textarea.guess {
     width: 100%;
-    min-height: 80px;
+    min-height: 72px;
     padding: 13px 15px;
     background: var(--bg-page);
     border: 1px solid var(--line-strong);
@@ -239,41 +236,13 @@
     color: var(--ink);
     transition: border-color 0.15s;
   }
-  textarea.guess:focus {
-    outline: none;
-    border-color: var(--sage);
-  }
+  textarea.guess:focus { outline: none; border-color: var(--sage); }
   textarea.guess::placeholder { color: var(--ink-mute); opacity: 0.6; }
-  .action-row {
-    display: flex; gap: 8px;
+
+  .submit-btn {
+    width: 100%;
     margin-top: 12px;
-  }
-  .action-row .mic-btn-sm {
-    padding: 11px 14px;
-    display: inline-flex; align-items: center; gap: 8px;
-    background: var(--bg-page);
-    color: var(--ink-soft);
-    font-family: var(--jakarta);
-    font-weight: 600;
-    font-size: 13px;
-    border: 1px solid var(--line-strong);
-    border-radius: 12px;
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s, border-color 0.15s;
-  }
-  .action-row .mic-btn-sm:hover { background: var(--sage-soft); color: var(--sage-deep); border-color: var(--sage); }
-  .action-row .mic-btn-sm[data-state="recording"] {
-    background: var(--coral-deep); color: var(--bg-card); border-color: var(--coral-deep);
-    animation: mic-pulse 1.2s ease-out infinite;
-  }
-  @keyframes mic-pulse {
-    0%   { box-shadow: 0 0 0 0 rgba(184,100,74,0.4); }
-    100% { box-shadow: 0 0 0 12px rgba(184,100,74,0); }
-  }
-  .action-row .mic-btn-sm svg { width: 15px; height: 15px; }
-  .action-row .submit-btn {
-    flex: 1;
-    padding: 11px 14px;
+    padding: 13px;
     background: var(--sage);
     color: var(--bg-card);
     font-family: var(--jakarta);
@@ -284,106 +253,112 @@
     cursor: pointer;
     transition: background 0.15s;
   }
-  .action-row .submit-btn:hover { background: var(--sage-deep); }
-  .action-row .submit-btn:disabled { opacity: 0.55; cursor: wait; }
-  .skip-btn {
-    margin-top: 8px;
-    width: 100%;
-    padding: 10px;
+  .submit-btn:hover { background: var(--sage-deep); }
+  .submit-btn:disabled { opacity: 0.6; cursor: wait; }
+
+  .skip-link {
+    margin-top: 10px;
+    align-self: center;
     background: transparent;
     color: var(--ink-mute);
     font-family: var(--jakarta);
     font-weight: 500;
-    font-size: 13px;
+    font-size: 12.5px;
     border: none;
     cursor: pointer;
     text-decoration: underline;
-    text-decoration-color: var(--line);
+    text-decoration-color: var(--line-strong);
   }
-  .skip-btn:hover { color: var(--ink-soft); text-decoration-color: var(--ink-mute); }
+  .skip-link:hover { color: var(--ink-soft); }
 
-  .result-card {
-    background: var(--bg-card);
-    border: 1px solid var(--line);
-    border-left: 4px solid var(--sage);
-    border-radius: 14px;
-    padding: 18px 20px;
-    margin-bottom: 12px;
-    animation: rise 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  /* Back face */
+  .score-tile {
+    text-align: center;
+    padding: 14px 0 18px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--line);
   }
-  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-  .result-card.correct { border-left-color: var(--sage); }
-  .result-card.close   { border-left-color: var(--warn); }
-  .result-card.partial { border-left-color: var(--warn); }
-  .result-card.wrong   { border-left-color: var(--coral-deep); }
-  .result-verdict {
-    display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 10px;
-  }
-  .verdict-label {
-    font-size: 14px; font-weight: 700;
-    letter-spacing: 0.01em;
-  }
-  .result-card.correct .verdict-label { color: var(--sage-deep); }
-  .result-card.close   .verdict-label { color: var(--warn); }
-  .result-card.partial .verdict-label { color: var(--warn); }
-  .result-card.wrong   .verdict-label { color: var(--coral-deep); }
-  .score {
-    font-size: 22px; font-weight: 700;
-    color: var(--ink);
+  .score-tile .score-number {
+    font-family: var(--mono);
+    font-size: 52px;
+    font-weight: 600;
+    line-height: 1;
     letter-spacing: -0.02em;
+    color: var(--ink);
+    margin-bottom: 8px;
   }
-  .score .of { font-size: 13px; color: var(--ink-mute); font-weight: 500; }
+  .score-tile .score-number .of {
+    font-size: 22px; color: var(--ink-mute); font-weight: 500;
+    font-family: var(--jakarta);
+  }
+  .face--back.verdict-correct  .score-number { color: var(--sage-deep); }
+  .face--back.verdict-close    .score-number { color: var(--warn); }
+  .face--back.verdict-partial  .score-number { color: var(--warn); }
+  .face--back.verdict-wrong    .score-number { color: var(--coral-deep); }
+  .face--back.verdict-correct  { border-left-color: var(--sage); }
+  .face--back.verdict-close    { border-left-color: var(--warn); }
+  .face--back.verdict-partial  { border-left-color: var(--warn); }
+  .face--back.verdict-wrong    { border-left-color: var(--coral-deep); }
+  .face--back.verdict-unscored { border-left-color: var(--ink-mute); }
 
-  .reference {
-    padding: 10px 12px;
-    background: var(--bg-alt);
-    border-radius: 10px;
-    margin-bottom: 12px;
-    font-size: 14px;
-  }
-  .reference .label {
-    font-size: 11px; color: var(--ink-mute);
-    letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700;
-    display: block; margin-bottom: 4px;
-  }
-  .reference .text { color: var(--ink); font-weight: 500; }
-
-  .feedback-list { list-style: none; padding: 0; margin: 8px 0; }
-  .feedback-list li {
-    font-size: 13.5px;
-    padding: 4px 0 4px 22px;
-    position: relative;
+  .verdict-copy {
+    font-size: 15px;
+    line-height: 1.4;
     color: var(--ink-soft);
+    max-width: 380px;
+    margin: 0 auto;
+    font-weight: 500;
+  }
+
+  .meaning {
+    padding: 14px 16px;
+    background: var(--bg-alt);
+    border-left: 3px solid var(--sage);
+    border-radius: 10px;
+    margin-bottom: 14px;
+  }
+  .meaning .label {
+    font-size: 11px; color: var(--ink-mute);
+    letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700;
+    display: block; margin-bottom: 6px;
+  }
+  .meaning .text {
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 16.5px;
     line-height: 1.45;
+    display: block;
   }
-  .feedback-list li::before {
-    position: absolute;
-    left: 0; top: 4px;
-    width: 16px; height: 16px;
-    display: inline-flex; align-items: center; justify-content: center;
-    font-size: 11px; font-weight: 700;
-    border-radius: 50%;
+
+  .pill-row { margin-bottom: 10px; }
+  .pill-row .row-label {
+    font-size: 11px; color: var(--ink-mute);
+    letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;
+    margin-bottom: 6px;
   }
-  .feedback-list li.got::before {
-    content: '✓';
-    background: var(--sage-soft); color: var(--sage-deep);
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill {
+    display: inline-flex; align-items: center;
+    padding: 5px 10px;
+    font-size: 12px;
+    border-radius: 999px;
+    line-height: 1.3;
+    font-weight: 500;
   }
-  .feedback-list li.missed::before {
-    content: '×';
-    background: var(--coral-soft); color: var(--coral-deep);
-  }
-  .tip {
+  .pill.got    { background: var(--sage-soft);  color: var(--sage-deep); }
+  .pill.missed { background: var(--coral-soft); color: var(--coral-deep); }
+
+  .tip-line {
     margin-top: 10px;
     padding-top: 10px;
     border-top: 1px solid var(--line);
     font-size: 13px; color: var(--ink-mute); line-height: 1.5;
+    font-style: italic;
   }
-  .tip b { color: var(--ink-soft); font-weight: 700; letter-spacing: 0.04em; }
 
   .next-btn {
+    margin-top: auto;
     width: 100%;
-    margin-top: 8px;
     padding: 13px;
     background: var(--ink);
     color: var(--bg-card);
@@ -397,45 +372,6 @@
   }
   .next-btn:hover { background: var(--sage-deep); }
 
-  .status {
-    text-align: center;
-    padding: 20px;
-    color: var(--ink-mute);
-    font-size: 13px;
-  }
-  .status.error { color: var(--coral-deep); }
-
-  .summary-card {
-    background: var(--bg-card);
-    border: 1px solid var(--line);
-    border-radius: 18px;
-    padding: 32px 24px;
-    text-align: center;
-    margin-bottom: 16px;
-    animation: rise 0.4s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .summary-card .score-huge {
-    font-size: 52px; font-weight: 700;
-    color: var(--sage-deep);
-    letter-spacing: -0.03em;
-    line-height: 1;
-    margin-bottom: 6px;
-  }
-  .summary-card .score-huge .of { font-size: 22px; color: var(--ink-mute); font-weight: 500; }
-  .summary-card .score-line { font-size: 14px; color: var(--ink-soft); margin-bottom: 18px; }
-  .summary-card .restart {
-    padding: 11px 22px;
-    background: var(--sage);
-    color: var(--bg-card);
-    font-family: var(--jakarta);
-    font-weight: 600;
-    font-size: 14px;
-    border: none;
-    border-radius: 12px;
-    cursor: pointer;
-  }
-  .summary-card .restart:hover { background: var(--sage-deep); }
-
   .footer-note {
     margin-top: 36px;
     font-size: 12px;
@@ -445,7 +381,7 @@
   }
   .footer-note a { color: var(--ink-soft); text-decoration: underline; text-decoration-color: var(--line-strong); }
 
-  /* Hide until auth check completes — avoids flash of protected content */
+  /* Hide until auth check completes */
   body { visibility: hidden; }
 </style>
 </head>
@@ -455,25 +391,66 @@
   <div class="topbar">
     <a href="/app/" class="brand"><span class="dot"></span>Kaya</a>
     <div class="topbar-right">
-      <span class="pill-tag">Early POC</span>
       <button type="button" class="signout-btn" id="signOutBtn">Sign out</button>
     </div>
   </div>
 
-  <nav class="mode-nav" aria-label="Mode">
-    <a href="/app/" class="back-link">← Dashboard</a>
-  </nav>
-
-  <h1>Practice <em>understanding</em> German.</h1>
-  <p class="lede">Listen to a phrase. Say or type what you think it means. Kaya scores how close you got and shows what you missed.</p>
-
-  <div class="progress-label">
-    <span id="progressText">Card 1 of 20</span>
-    <span class="cat-badge" id="catBadge">Handover</span>
+  <div class="score-strip">
+    <span><strong>Today:</strong> <span id="scoreToday">0</span></span>
+    <span class="dot-sep">·</span>
+    <span><strong>Lifetime:</strong> <span id="scoreLifetime">0</span></span>
   </div>
-  <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:5%"></div></div>
 
-  <div id="drillRoot"></div>
+  <h1>Your practice <em>ground</em>.</h1>
+  <p class="lede">Sharpen the medical German you'll use on shift.</p>
+
+  <div class="flip-stage">
+    <div class="flip-card" id="flipCard">
+      <!-- FRONT -->
+      <section class="face face--front" id="faceFront" aria-hidden="false">
+        <div class="card-label" id="cardLabel">CARD 1 OF — · —</div>
+        <div class="de-phrase" id="dePhrase">—</div>
+        <button type="button" class="hear-btn" id="hearBtn" data-state="idle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/>
+            <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+            <path d="M18.5 5.5a9 9 0 0 1 0 13"/>
+          </svg>
+          <span id="hearLabel">Hear it</span>
+        </button>
+        <div class="answer-label">Listen, then tell Kaya what it means — speak or type.</div>
+        <button type="button" class="mic-btn" id="micBtn" data-state="idle" aria-label="Speak your answer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          <span id="micLabel">Tap to speak</span>
+        </button>
+        <textarea class="guess" id="guessEl" placeholder="…or type your guess in English."></textarea>
+        <button type="button" class="submit-btn" id="submitBtn">Check my answer</button>
+        <button type="button" class="skip-link" id="skipBtn">Skip card</button>
+      </section>
+
+      <!-- BACK -->
+      <section class="face face--back verdict-partial" id="faceBack" aria-hidden="true">
+        <div class="score-tile">
+          <div class="score-number" id="scoreNumber">— <span class="of">/ 10</span></div>
+          <div class="verdict-copy" id="verdictCopy">—</div>
+        </div>
+        <div class="meaning">
+          <span class="label">Meaning</span>
+          <span class="text" id="meaningText">—</span>
+        </div>
+        <div class="pill-row" id="gotRow" hidden>
+          <div class="row-label">You got</div>
+          <div class="pills" id="gotPills"></div>
+        </div>
+        <div class="pill-row" id="missedRow" hidden>
+          <div class="row-label">You missed</div>
+          <div class="pills" id="missedPills"></div>
+        </div>
+        <div class="tip-line" id="tipLine" hidden></div>
+        <button type="button" class="next-btn" id="nextBtn">Next card</button>
+      </section>
+    </div>
+  </div>
 
   <p class="footer-note">
     <a href="/app/">← Dashboard</a>
@@ -481,8 +458,8 @@
 </div>
 
 <script type="module">
-import { PRACTICE_PHRASES } from './phrases.js';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { PRACTICE_PHRASES } from './phrases.js';
 
 // ============================================================
 // Gate 1 — must be signed in
@@ -499,7 +476,7 @@ if (!authSession) {
 window.kayaAuth = { supabase, accessToken: authSession.access_token, userEmail: authSession.user?.email };
 
 // ============================================================
-// Gate 2 — must be onboarded. Cached in localStorage to skip the round-trip.
+// Gate 2 — must be onboarded (cached in localStorage)
 // ============================================================
 const ONBOARD_CACHE_KEY = 'kaya.onboarded.v1';
 const cached = (() => { try { return JSON.parse(localStorage.getItem(ONBOARD_CACHE_KEY) || 'null'); } catch { return null; } })();
@@ -529,7 +506,7 @@ if (!(cached && cached.user === authSession.user.id && cached.at)) {
 
 document.body.style.visibility = 'visible';
 
-// Sign-out button (topbar) — clears session + local caches, returns to marketing site.
+// Sign-out
 document.getElementById('signOutBtn')?.addEventListener('click', async () => {
   try { await supabase.auth.signOut(); } catch {}
   try {
@@ -540,24 +517,200 @@ document.getElementById('signOutBtn')?.addEventListener('click', async () => {
   window.location.replace('/');
 });
 
-const root          = document.getElementById('drillRoot');
-const progressText  = document.getElementById('progressText');
-const progressFill  = document.getElementById('progressFill');
-const catBadge      = document.getElementById('catBadge');
+// ============================================================
+// Deck — full curated PRACTICE_PHRASES, shuffled per page load
+// ============================================================
+// Fisher–Yates shuffle. `Math.random()` sort would work (spec said so), but
+// it has observable bias in some JS engines; Fisher–Yates is one extra loop
+// and uniformly random. Same vibe, zero downside.
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+const DECK = shuffle(PRACTICE_PHRASES);
 
-// ========== State ==========
+const VERDICT_COPY = {
+  correct:  'Solid — you caught the key terms.',
+  close:    'Close — sense is right, one word to refine.',
+  partial:  "You got the gist — here's the precise phrasing.",
+  wrong:    "Different meaning — here's the gist.",
+  unscored: "Couldn't score that one — here's the answer.",
+};
+
+// ============================================================
+// Element refs
+// ============================================================
+const flipCard    = document.getElementById('flipCard');
+const faceFront   = document.getElementById('faceFront');
+const faceBack    = document.getElementById('faceBack');
+const cardLabel   = document.getElementById('cardLabel');
+const dePhrase    = document.getElementById('dePhrase');
+const hearBtn     = document.getElementById('hearBtn');
+const hearLabel   = document.getElementById('hearLabel');
+const guessEl     = document.getElementById('guessEl');
+const submitBtn   = document.getElementById('submitBtn');
+const skipBtn     = document.getElementById('skipBtn');
+const scoreNumber = document.getElementById('scoreNumber');
+const verdictCopy = document.getElementById('verdictCopy');
+const meaningText = document.getElementById('meaningText');
+const gotRow      = document.getElementById('gotRow');
+const gotPills    = document.getElementById('gotPills');
+const missedRow   = document.getElementById('missedRow');
+const missedPills = document.getElementById('missedPills');
+const tipLine     = document.getElementById('tipLine');
+const nextBtn     = document.getElementById('nextBtn');
+
+// ============================================================
+// State
+// ============================================================
 let idx = 0;
-const scores = []; // { id, score, verdict }
-const TOTAL  = PRACTICE_PHRASES.length;
+let isFlipped = false;
 
-// ========== TTS (same picker as /app/) ==========
+// ============================================================
+// Score strip — server-first, optimistic local bump
+// ============================================================
+// The server stores raw 0–100 score sums in public.practice_totals. We show
+// them as /10 (Math.round(raw / 10)) to match the per-card score tile.
+//
+// Cache strategy:
+//   - On page load, query practice_totals → cache the raw sums + user id.
+//   - Between server reads, bumpScore() adds the new card's raw score to
+//     the cached raw sums and re-renders immediately. No waiting on network.
+//   - Next page load re-syncs from server, overwriting the cache.
+// Edge case: if the server write fails mid-session, local cache drifts
+// ahead of server. Acceptable — next page load corrects it.
+const SCORE_CACHE_KEY = 'kaya.practice.scores.v1';
+const scoreTodayEl    = document.getElementById('scoreToday');
+const scoreLifetimeEl = document.getElementById('scoreLifetime');
+
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function loadCache() {
+  try {
+    const raw = localStorage.getItem(SCORE_CACHE_KEY);
+    const s = raw ? JSON.parse(raw) : null;
+    if (!s || typeof s !== 'object') return null;
+    return s;
+  } catch { return null; }
+}
+function saveCache(s) {
+  try { localStorage.setItem(SCORE_CACHE_KEY, JSON.stringify(s)); } catch {}
+}
+
+// Local cached raw sums (0–100 scale). Overwritten by server on load.
+let rawToday    = 0;
+let rawLifetime = 0;
+let cacheDate   = todayKey();
+
+// Seed from cache first so the UI shows *something* immediately.
+const seeded = loadCache();
+if (seeded && seeded.user === authSession.user.id) {
+  // Roll today over if local date changed since the cache was written.
+  if (seeded.todayDate === todayKey()) rawToday = Number(seeded.rawToday || 0);
+  rawLifetime = Number(seeded.rawLifetime || 0);
+  cacheDate   = todayKey();
+}
+
+function renderScoreStrip() {
+  const displayToday    = Math.max(0, Math.round(rawToday    / 10));
+  const displayLifetime = Math.max(0, Math.round(rawLifetime / 10));
+  if (scoreTodayEl)    scoreTodayEl.textContent    = displayToday;
+  if (scoreLifetimeEl) scoreLifetimeEl.textContent = displayLifetime;
+}
+renderScoreStrip();
+
+// Server sync — overwrites the cache with authoritative numbers.
+(async () => {
+  try {
+    const { data, error } = await supabase
+      .from('practice_totals')
+      .select('today_total, lifetime_total')
+      .eq('auth_user_id', authSession.user.id)
+      .maybeSingle();
+    if (error) throw error;
+    rawToday    = Number(data?.today_total    || 0);
+    rawLifetime = Number(data?.lifetime_total || 0);
+    cacheDate   = todayKey();
+    saveCache({
+      user: authSession.user.id,
+      rawToday, rawLifetime,
+      todayDate: cacheDate,
+    });
+    renderScoreStrip();
+  } catch (err) {
+    // RLS / network / missing view — fall back to whatever the local cache
+    // gave us. Never block the page.
+    console.warn('[kaya] practice_totals sync failed', err?.message);
+  }
+})();
+
+function bumpScore(rawScore100) {
+  // Called after each successful scored card. Additive — matches the
+  // behaviour of the practice_totals view (sums of raw scores).
+  const n = Math.max(0, Math.round(rawScore100 || 0));
+  // If the day rolled over since we seeded, reset today before adding.
+  if (cacheDate !== todayKey()) { rawToday = 0; cacheDate = todayKey(); }
+  rawToday    += n;
+  rawLifetime += n;
+  saveCache({
+    user: authSession.user.id,
+    rawToday, rawLifetime,
+    todayDate: cacheDate,
+  });
+  renderScoreStrip();
+}
+
+// ============================================================
+// Server persistence — fire-and-forget record of the attempt
+// ============================================================
+// Posts to /api/practice-record with the Bearer token. Catch + log any
+// failure silently — the flip animation / UI is already in flight and we
+// don't want a network hiccup to block the user. The next page load will
+// re-sync from practice_totals either way.
+function recordAttempt({ card_id, score, verdict }) {
+  const token = window.kayaAuth?.accessToken;
+  if (!token) return; // shouldn't happen post-gate, but belt-and-braces
+  fetch('/api/practice-record', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ card_id, score, verdict }),
+    keepalive: true,
+  }).then(r => {
+    if (!r.ok) console.warn('[kaya] practice-record non-ok', r.status);
+  }).catch(err => {
+    console.warn('[kaya] practice-record failed', err?.message);
+  });
+}
+
+// ============================================================
+// Mic / recording state
+// ============================================================
+const micBtn    = document.getElementById('micBtn');
+const micLabel  = document.getElementById('micLabel');
+let mediaStream   = null;
+let mediaRecorder = null;
+let audioChunks   = [];
+let audioMime     = 'audio/webm';
+let isRecording   = false;
+
+// ============================================================
+// TTS — server-first with Web Speech fallback
+// ============================================================
 const TTS_OK = typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined';
 let voicesCache = [];
-let currentUtterance = null;
-function refreshVoices() { if (TTS_OK) voicesCache = speechSynthesis.getVoices(); }
 if (TTS_OK) {
-  refreshVoices();
-  speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+  voicesCache = speechSynthesis.getVoices();
+  speechSynthesis.addEventListener('voiceschanged', () => { voicesCache = speechSynthesis.getVoices(); });
 }
 function pickVoice(langCode) {
   if (!voicesCache.length) return null;
@@ -568,269 +721,326 @@ function pickVoice(langCode) {
     v => /natural|neural/i.test(v.name),
     v => /google/i.test(v.name) && !v.localService,
     v => !v.localService,
-    v => /samantha|daniel|anna|markus|karen|fiona|moira|yelda|alex|petra/i.test(v.name),
+    v => /anna|markus|yelda|petra|karen|samantha/i.test(v.name),
     v => v.default,
   ];
   for (const test of tiers) { const m = exact.find(test); if (m) return m; }
   return exact[0];
 }
-function speak(text, langCode, onDone) {
-  if (!TTS_OK || !text) { onDone?.(); return; }
+
+let currentServerAudio = null;
+let currentServerAudioUrl = null;
+let currentUtterance = null;
+
+function cleanupServerAudio() {
+  if (currentServerAudio) { try { currentServerAudio.pause(); } catch {} currentServerAudio = null; }
+  if (currentServerAudioUrl) { try { URL.revokeObjectURL(currentServerAudioUrl); } catch {} currentServerAudioUrl = null; }
+}
+function stopSpeaking() {
+  cleanupServerAudio();
+  if (TTS_OK && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
+  currentUtterance = null;
+  hearBtn.dataset.state = 'idle';
+  hearLabel.textContent = 'Hear it';
+}
+async function speak(text, langCode, { onEnd } = {}) {
+  if (!text) return;
   stopSpeaking();
+  hearBtn.dataset.state = 'loading';
+  hearLabel.textContent = 'Loading…';
+  try {
+    const res = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text, lang: langCode }),
+    });
+    if (res.ok) {
+      const blob = await res.blob();
+      const url  = URL.createObjectURL(blob);
+      currentServerAudioUrl = url;
+      const audio = new Audio(url);
+      currentServerAudio = audio;
+      hearBtn.dataset.state = 'playing';
+      hearLabel.textContent = 'Playing…';
+      audio.onended = () => { cleanupServerAudio(); hearBtn.dataset.state = 'idle'; hearLabel.textContent = 'Hear it again'; onEnd?.(); };
+      audio.onerror = () => { cleanupServerAudio(); hearBtn.dataset.state = 'idle'; hearLabel.textContent = 'Hear it'; onEnd?.(); };
+      await audio.play();
+      return;
+    }
+  } catch (err) {
+    console.warn('[kaya] server TTS failed, using browser fallback', err?.message);
+  }
+
+  if (!TTS_OK) {
+    hearBtn.dataset.state = 'idle';
+    hearLabel.textContent = 'Hear it';
+    onEnd?.();
+    return;
+  }
   const u = new SpeechSynthesisUtterance(text);
   u.lang  = langCode === 'de' ? 'de-DE' : 'en-US';
-  u.rate  = 0.92;     // slightly slower for learners
+  u.rate  = 0.92;
   u.pitch = 1.0;
   const v = pickVoice(langCode);
   if (v) u.voice = v;
-  u.onend   = () => { currentUtterance = null; onDone?.(); };
-  u.onerror = () => { currentUtterance = null; onDone?.(); };
+  hearBtn.dataset.state = 'playing';
+  hearLabel.textContent = 'Playing…';
+  u.onend   = () => { currentUtterance = null; hearBtn.dataset.state = 'idle'; hearLabel.textContent = 'Hear it again'; onEnd?.(); };
+  u.onerror = () => { currentUtterance = null; hearBtn.dataset.state = 'idle'; hearLabel.textContent = 'Hear it'; onEnd?.(); };
   currentUtterance = u;
   speechSynthesis.speak(u);
 }
-function stopSpeaking() {
-  if (!TTS_OK) return;
-  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
-  currentUtterance = null;
-}
 
-// ========== Mic (reuses /api/transcribe) ==========
-let mediaStream = null;
-let mediaRecorder = null;
-let audioChunks = [];
-let audioMime = 'audio/webm';
-let isRecording = false;
-async function startRecording(onText, onError) {
-  try {
-    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const options = {};
-    if (MediaRecorder.isTypeSupported?.('audio/webm;codecs=opus')) options.mimeType = 'audio/webm;codecs=opus';
-    else if (MediaRecorder.isTypeSupported?.('audio/mp4'))         options.mimeType = 'audio/mp4';
-    mediaRecorder = new MediaRecorder(mediaStream, options);
-    audioChunks = [];
-    audioMime = mediaRecorder.mimeType || 'audio/webm';
-    mediaRecorder.ondataavailable = (e) => { if (e.data.size) audioChunks.push(e.data); };
-    mediaRecorder.onstop = async () => {
-      try {
-        if (!audioChunks.length) { onError?.('No audio captured.'); return; }
-        const blob = new Blob(audioChunks, { type: audioMime });
-        const res = await fetch('/api/transcribe', {
-          method: 'POST',
-          headers: { 'content-type': blob.type || 'audio/webm' },
-          body: blob,
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) { onError?.("Couldn't transcribe. Try again."); return; }
-        onText?.((data.text || '').trim());
-      } catch (err) { onError?.("Couldn't reach the server."); }
-    };
-    mediaRecorder.start();
-    isRecording = true;
-  } catch (err) {
-    onError?.(err.name === 'NotAllowedError' ? 'Microphone access was denied.' : "Couldn't start recording.");
-  }
-}
-function stopRecording() {
-  if (!isRecording) return;
-  isRecording = false;
-  try { mediaRecorder.stop(); } catch (_) {}
-  mediaStream?.getTracks().forEach(t => t.stop());
-}
-
-// ========== Rendering ==========
+// ============================================================
+// Utility
+// ============================================================
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 }
 
-function renderDrill() {
-  if (idx >= TOTAL) { renderSummary(); return; }
-  const p = PRACTICE_PHRASES[idx];
-  progressText.textContent = `Card ${idx + 1} of ${TOTAL}`;
-  catBadge.textContent     = p.category;
-  progressFill.style.width = `${((idx + 1) / TOTAL) * 100}%`;
-
-  root.innerHTML = `
-    <div class="drill-card">
-      <div class="prompt-title">Tap play. Listen carefully — the phrase will be spoken in German.</div>
-      <button type="button" class="play-btn" id="playBtn" data-state="idle">
-        <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-        <span id="playLabel">Play phrase</span>
-      </button>
-      <div class="replay-hint" id="replayHint" style="visibility:hidden">Tap again to replay</div>
-
-      <div class="answer-block">
-        <div class="answer-label">What do you think it means?</div>
-        <textarea class="guess" id="guessEl" placeholder="Type your best guess in English, or use the mic."></textarea>
-        <div class="action-row">
-          <button type="button" class="mic-btn-sm" id="micBtnSm" data-state="idle" aria-label="Speak your guess">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-            <span id="micLabelSm">Speak</span>
-          </button>
-          <button type="button" class="submit-btn" id="submitBtn">Check my answer</button>
-        </div>
-        <button type="button" class="skip-btn" id="skipBtn">I don't know — skip</button>
-      </div>
-    </div>
-  `;
-
-  const playBtn    = document.getElementById('playBtn');
-  const playLabel  = document.getElementById('playLabel');
-  const replayHint = document.getElementById('replayHint');
-  const guessEl    = document.getElementById('guessEl');
-  const micBtnSm   = document.getElementById('micBtnSm');
-  const micLabelSm = document.getElementById('micLabelSm');
-  const submitBtn  = document.getElementById('submitBtn');
-  const skipBtn    = document.getElementById('skipBtn');
-
-  playBtn.addEventListener('click', () => {
-    if (playBtn.dataset.state === 'playing') { stopSpeaking(); playBtn.dataset.state = 'idle'; playLabel.textContent = 'Play phrase'; return; }
-    playBtn.dataset.state = 'playing';
-    playLabel.textContent = 'Playing…';
-    replayHint.style.visibility = 'visible';
-    speak(p.de, 'de', () => { playBtn.dataset.state = 'idle'; playLabel.textContent = 'Play again'; });
-  });
-
-  micBtnSm.addEventListener('click', async () => {
-    if (isRecording) { stopRecording(); micBtnSm.dataset.state = 'transcribing'; micLabelSm.textContent = '…'; return; }
-    micBtnSm.dataset.state = 'recording';
-    micLabelSm.textContent = 'Stop';
-    await startRecording(
-      (text) => {
-        micBtnSm.dataset.state = 'idle'; micLabelSm.textContent = 'Speak';
-        if (text) {
-          guessEl.value = guessEl.value ? (guessEl.value + ' ' + text).trim() : text;
-        }
-      },
-      (errMsg) => {
-        micBtnSm.dataset.state = 'idle'; micLabelSm.textContent = 'Speak';
-        root.insertAdjacentHTML('beforeend', `<div class="status error">${escapeHtml(errMsg)}</div>`);
-      }
-    );
-  });
-
-  submitBtn.addEventListener('click', () => submitGuess(p, guessEl.value.trim(), submitBtn));
-  guessEl.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submitBtn.click(); }
-  });
-  skipBtn.addEventListener('click', () => {
-    stopSpeaking(); stopRecording();
-    scores.push({ id: p.id, score: 0, verdict: 'skipped' });
-    idx++; renderDrill();
-  });
-
-  // Autoplay on first card for a gentler onboarding. Subsequent cards require
-  // a tap — keeps control with the user and avoids iOS autoplay blocks.
-  if (idx === 0) {
-    setTimeout(() => playBtn.click(), 400);
-  }
+// ============================================================
+// Render — front face
+// ============================================================
+function renderFront() {
+  const card = DECK[idx];
+  cardLabel.textContent = `CARD ${idx + 1} OF ${DECK.length} · ${card.category.toUpperCase()}`;
+  dePhrase.textContent  = card.de;
+  guessEl.value = '';
+  submitBtn.disabled = false;
+  submitBtn.textContent = 'Check my answer';
+  hearBtn.dataset.state = 'idle';
+  hearLabel.textContent = 'Hear it';
+  faceFront.setAttribute('aria-hidden', 'false');
+  faceBack.setAttribute('aria-hidden', 'true');
 }
 
-async function submitGuess(phrase, guess, submitBtn) {
-  if (!guess) { return; }
-  stopSpeaking(); stopRecording();
+// ============================================================
+// Render — back face
+// ============================================================
+function renderBack(card, data) {
+  const verdict = ['correct','close','partial','wrong','unscored'].includes(data.verdict) ? data.verdict : 'unscored';
+
+  faceBack.classList.remove('verdict-correct','verdict-close','verdict-partial','verdict-wrong','verdict-unscored');
+  faceBack.classList.add(`verdict-${verdict}`);
+
+  if (data.score != null) {
+    const displayScore = Math.round(data.score / 10);
+    scoreNumber.innerHTML = `${displayScore} <span class="of">/ 10</span>`;
+  } else {
+    scoreNumber.innerHTML = `— <span class="of">/ 10</span>`;
+  }
+  verdictCopy.textContent = VERDICT_COPY[verdict];
+  meaningText.textContent = card.en;
+
+  const got = Array.isArray(data.got) ? data.got : [];
+  if (got.length) {
+    gotPills.innerHTML = got.map(t => `<span class="pill got">${escapeHtml(t)}</span>`).join('');
+    gotRow.hidden = false;
+  } else {
+    gotRow.hidden = true;
+  }
+
+  const missed = Array.isArray(data.missed) ? data.missed : [];
+  if (missed.length) {
+    missedPills.innerHTML = missed.map(t => `<span class="pill missed">${escapeHtml(t)}</span>`).join('');
+    missedRow.hidden = false;
+  } else {
+    missedRow.hidden = true;
+  }
+
+  // Prefer the phrase's curated `tip` (from phrases.js) — it's hand-written
+  // and always surfaces the medical landmine. Fall back to server tip_extra
+  // if the curated one is missing.
+  const tipText = (card.tip && card.tip.trim()) || data.tip_extra || data.tip || '';
+  if (tipText && tipText.trim()) {
+    tipLine.textContent = tipText.trim();
+    tipLine.hidden = false;
+  } else {
+    tipLine.hidden = true;
+  }
+
+  nextBtn.textContent = (idx + 1 >= DECK.length) ? 'Start over' : 'Next card';
+
+  faceFront.setAttribute('aria-hidden', 'true');
+  faceBack.setAttribute('aria-hidden', 'false');
+}
+
+// ============================================================
+// Flip helpers
+// ============================================================
+function flipToBack() {
+  isFlipped = true;
+  flipCard.classList.add('is-flipped');
+}
+function flipToFront() {
+  isFlipped = false;
+  flipCard.classList.remove('is-flipped');
+}
+
+// ============================================================
+// Submit — score + persist + flip
+// ============================================================
+async function onSubmit() {
+  const card = DECK[idx];
+  const guess = guessEl.value.trim();
+  if (!guess) return;
+
+  stopSpeaking();
   submitBtn.disabled = true;
   submitBtn.textContent = 'Checking…';
 
+  let data;
   try {
     const res = await fetch('/api/practice-score', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ referenceEn: phrase.en, learnerGuess: guess }),
+      body: JSON.stringify({ referenceEn: card.en, learnerGuess: guess }),
     });
-    const data = await res.json().catch(() => ({}));
+    data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) {
-      // Fallback: show ref + user guess without a score. Don't block progress.
-      renderResult(phrase, guess, {
-        score: null,
-        verdict: 'unscored',
-        got: [],
-        missed: [],
-        tip_extra: "Couldn't reach the scorer, but here's what the phrase means.",
-      });
-      return;
+      data = { score: null, verdict: 'unscored', got: [], missed: [], tip_extra: "Couldn't reach the scorer — here's the answer." };
     }
-    scores.push({ id: phrase.id, score: data.score, verdict: data.verdict });
-    renderResult(phrase, guess, data);
+  } catch {
+    data = { score: null, verdict: 'unscored', got: [], missed: [], tip_extra: "Couldn't reach the scorer — check your connection." };
+  }
+
+  // Bump local cache on real scores only (skip the unscored fallback).
+  const scoredNum = (typeof data.score === 'number' && data.score >= 0) ? data.score : null;
+  if (scoredNum !== null) bumpScore(scoredNum);
+
+  // Server persistence — fire-and-forget, never blocks the flip.
+  recordAttempt({
+    card_id: card.id,
+    score:   scoredNum,
+    verdict: data.verdict || 'unscored',
+  });
+
+  renderBack(card, data);
+  flipToBack();
+}
+
+// ============================================================
+// Mic — record → transcribe → fill textarea
+// ============================================================
+async function startRecording() {
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const options = {};
+    if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.('audio/webm;codecs=opus')) {
+      options.mimeType = 'audio/webm;codecs=opus';
+    } else if (MediaRecorder?.isTypeSupported?.('audio/mp4')) {
+      options.mimeType = 'audio/mp4';
+    }
+    mediaRecorder = new MediaRecorder(mediaStream, options);
+    audioChunks = [];
+    audioMime = mediaRecorder.mimeType || 'audio/webm';
+    mediaRecorder.ondataavailable = (e) => { if (e.data.size) audioChunks.push(e.data); };
+    mediaRecorder.onstop = transcribeAudio;
+    mediaRecorder.start();
+    isRecording = true;
+    micBtn.dataset.state = 'recording';
+    micLabel.textContent = '● Recording — tap to stop';
   } catch (err) {
-    renderResult(phrase, guess, {
-      score: null,
-      verdict: 'unscored',
-      got: [],
-      missed: [],
-      tip_extra: "Couldn't reach the scorer — check your connection.",
-    });
+    micBtn.dataset.state = 'idle';
+    micLabel.textContent = 'Tap to speak';
+    const msg = err?.name === 'NotAllowedError'
+      ? 'Microphone blocked. Allow mic access in your browser settings.'
+      : 'Could not start recording.';
+    guessEl.placeholder = msg + ' Or type your guess.';
   }
 }
 
-function verdictLabel(v, score) {
-  if (v === 'correct')  return 'Got it.';
-  if (v === 'close')    return 'Close — one detail missed.';
-  if (v === 'partial')  return 'Partial — you got the gist.';
-  if (v === 'wrong')    return 'Not quite.';
-  if (v === 'unscored') return 'Unscored.';
-  return score >= 70 ? 'Close.' : 'Not quite.';
+function stopRecording() {
+  if (!isRecording) return;
+  isRecording = false;
+  try { mediaRecorder.stop(); } catch {}
+  mediaStream?.getTracks().forEach(t => t.stop());
+  micBtn.dataset.state = 'transcribing';
+  micLabel.textContent = 'Transcribing…';
+  micBtn.disabled = true;
 }
 
-function renderResult(phrase, guess, result) {
-  const verdictClass = ['correct', 'close', 'partial', 'wrong'].includes(result.verdict) ? result.verdict : 'partial';
-
-  const gotList = (result.got || []).map(t => `<li class="got">${escapeHtml(t)}</li>`).join('');
-  const missedList = (result.missed || []).map(t => `<li class="missed">${escapeHtml(t)}</li>`).join('');
-
-  root.innerHTML = `
-    <div class="result-card ${verdictClass}">
-      <div class="result-verdict">
-        <div class="verdict-label">${escapeHtml(verdictLabel(result.verdict, result.score))}</div>
-        ${result.score != null ? `<div class="score">${result.score}<span class="of"> / 100</span></div>` : ''}
-      </div>
-      <div class="reference">
-        <span class="label">Means</span>
-        <span class="text">${escapeHtml(phrase.en)}</span>
-      </div>
-      ${(gotList || missedList) ? `<ul class="feedback-list">${gotList}${missedList}</ul>` : ''}
-      ${(phrase.tip || result.tip_extra) ? `<div class="tip"><b>TIP</b> — ${escapeHtml(result.tip_extra || phrase.tip)}</div>` : ''}
-    </div>
-    <button type="button" class="next-btn" id="nextBtn">${idx + 1 >= TOTAL ? 'See my score →' : 'Next phrase →'}</button>
-  `;
-
-  document.getElementById('nextBtn').addEventListener('click', () => {
-    idx++; renderDrill();
-  });
+async function transcribeAudio() {
+  try {
+    if (!audioChunks.length) {
+      resetMic();
+      return;
+    }
+    const blob = new Blob(audioChunks, { type: audioMime });
+    const res = await fetch('/api/transcribe', {
+      method: 'POST',
+      headers: { 'content-type': blob.type || 'audio/webm' },
+      body: blob,
+    });
+    const data = await res.json().catch(() => ({}));
+    const text = (data?.text || '').trim();
+    if (text) {
+      guessEl.value = text;
+      guessEl.focus();
+    } else {
+      guessEl.placeholder = "Couldn't hear that clearly. Try again or type instead.";
+    }
+  } catch {
+    guessEl.placeholder = "Couldn't reach the transcriber. Type instead.";
+  } finally {
+    resetMic();
+  }
 }
 
-function renderSummary() {
-  const scored = scores.filter(s => s.verdict !== 'skipped' && s.score != null);
-  const total  = scored.reduce((a, s) => a + s.score, 0);
-  const avg    = scored.length ? Math.round(total / scored.length) : 0;
-  const correct = scored.filter(s => s.score >= 70).length;
-
-  let line;
-  if (avg >= 85)      line = `Excellent — you understood ${correct} of ${scored.length} at or above 70.`;
-  else if (avg >= 70) line = `Solid — ${correct} of ${scored.length} above 70. Keep the medical vocab drill going.`;
-  else if (avg >= 50) line = `Not bad — ${correct} of ${scored.length} above 70. The medical vocab is the high-value drill.`;
-  else                line = `Early days — ${correct} of ${scored.length} above 70. Run the session again and you'll see names stick.`;
-
-  progressFill.style.width = '100%';
-  progressText.textContent = `Session complete`;
-  catBadge.textContent = 'Summary';
-
-  root.innerHTML = `
-    <div class="summary-card">
-      <div class="score-huge">${avg}<span class="of"> / 100</span></div>
-      <div class="score-line">${escapeHtml(line)}</div>
-      <button type="button" class="restart" id="restartBtn">Start a new session</button>
-    </div>
-  `;
-  document.getElementById('restartBtn').addEventListener('click', () => {
-    idx = 0; scores.length = 0;
-    renderDrill();
-  });
+function resetMic() {
+  micBtn.dataset.state = 'idle';
+  micLabel.textContent = 'Tap to speak';
+  micBtn.disabled = false;
 }
 
-// Stop any in-flight speech when the user navigates away.
-window.addEventListener('pagehide', () => { stopSpeaking(); stopRecording(); });
+micBtn?.addEventListener('click', () => {
+  if (isRecording) stopRecording();
+  else startRecording();
+});
 
-renderDrill();
+// ============================================================
+// Next / Start over
+// ============================================================
+function onNext() {
+  stopSpeaking();
+  if (idx + 1 >= DECK.length) idx = 0;
+  else idx += 1;
+  flipToFront();
+  renderFront();
+}
+
+// ============================================================
+// Skip — record as 'skipped' (no score) + advance
+// ============================================================
+function onSkip() {
+  stopSpeaking();
+  const card = DECK[idx];
+  // Log the skip so we see abandonment in practice_attempts. No score bump.
+  recordAttempt({ card_id: card.id, score: null, verdict: 'skipped' });
+  if (idx + 1 >= DECK.length) idx = 0;
+  else idx += 1;
+  renderFront();
+}
+
+// ============================================================
+// Wire up events
+// ============================================================
+hearBtn.addEventListener('click', () => {
+  const card = DECK[idx];
+  if (hearBtn.dataset.state === 'playing') { stopSpeaking(); return; }
+  speak(card.de, 'de');
+});
+submitBtn.addEventListener('click', onSubmit);
+guessEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onSubmit(); }
+});
+skipBtn.addEventListener('click', onSkip);
+nextBtn.addEventListener('click', onNext);
+
+window.addEventListener('pagehide', () => { stopSpeaking(); });
+
+// First render
+renderFront();
 </script>
 
 </body>

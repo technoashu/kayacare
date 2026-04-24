@@ -423,8 +423,13 @@ mountSessionBanner(document.getElementById('sessionBanner'));
       .eq('auth_user_id', authSession.user.id)
       .maybeSingle();
     if (error) throw error;
-    const today    = Number(data?.today_total    || 0);
-    const lifetime = Number(data?.lifetime_total || 0);
+    // Server stores raw 0–100 sums; practice page displays everything on a
+    // /10 scale to match the per-card score tile. Convert here so the
+    // dashboard badge matches.
+    const rawToday    = Number(data?.today_total    || 0);
+    const rawLifetime = Number(data?.lifetime_total || 0);
+    const today    = Math.max(0, Math.round(rawToday    / 10));
+    const lifetime = Math.max(0, Math.round(rawLifetime / 10));
     if (today > 0 || lifetime > 0) {
       const badge = document.getElementById('scoreBadge');
       badge.textContent = `Today ${today} · Lifetime ${lifetime}`;
