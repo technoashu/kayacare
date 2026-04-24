@@ -270,10 +270,19 @@ function renderBlocker() {
       <h2 role="status" tabindex="-1">Account created.</h2>
       <p>We'll email you the moment your access is ready. No action needed from you right now.</p>
       <a href="/" class="btn">&larr; Back to kayacare.app</a>
+      <button type="button" id="blockerSignOut" class="link-btn" style="margin-top:16px;">Sign out and use a different account</button>
     </div>`;
-  // Move focus to the heading so screen readers announce the state change.
   const heading = card.querySelector('.blocker h2');
   if (heading) heading.focus();
+  card.querySelector('#blockerSignOut')?.addEventListener('click', async () => {
+    try { await supabase?.auth.signOut(); } catch {}
+    try {
+      localStorage.removeItem('kaya.onboarded.v1');
+      localStorage.removeItem('kaya.session');
+      localStorage.removeItem('kaya.anon_session_id');
+    } catch {}
+    window.location.replace('/app/signin/');
+  });
 }
 
 // Map Supabase rate-limit / abuse error codes to a friendly, consistent message.
