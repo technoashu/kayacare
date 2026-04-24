@@ -63,6 +63,15 @@
     padding: 4px 10px; border-radius: 999px;
     background: var(--coral-soft); color: var(--coral-deep);
   }
+  .topbar-right { display: inline-flex; align-items: center; gap: 10px; }
+  .signout-btn {
+    background: none; border: none; padding: 4px 2px;
+    font-family: var(--jakarta); font-size: 12.5px; font-weight: 600;
+    color: var(--ink-mute); cursor: pointer;
+    text-decoration: underline; text-underline-offset: 3px;
+    transition: color 0.15s;
+  }
+  .signout-btn:hover { color: var(--ink); }
   .session-banner {
     display: flex; align-items: center; gap: 12px;
     padding: 10px 14px;
@@ -445,7 +454,10 @@
 <div class="container">
   <div class="topbar">
     <a href="/" class="brand"><span class="dot"></span>Kaya</a>
-    <span class="pill-tag">Early POC</span>
+    <div class="topbar-right">
+      <span class="pill-tag">Early POC</span>
+      <button type="button" class="signout-btn" id="signOutBtn">Sign out</button>
+    </div>
   </div>
 
   <nav class="mode-nav" aria-label="Mode">
@@ -516,6 +528,17 @@ if (!(cached && cached.user === authSession.user.id && cached.at)) {
 }
 
 document.body.style.visibility = 'visible';
+
+// Sign-out button (topbar) — clears session + local caches, returns to marketing site.
+document.getElementById('signOutBtn')?.addEventListener('click', async () => {
+  try { await supabase.auth.signOut(); } catch {}
+  try {
+    localStorage.removeItem('kaya.onboarded.v1');
+    localStorage.removeItem('kaya.session');
+    localStorage.removeItem('kaya.anon_session_id');
+  } catch {}
+  window.location.replace('/');
+});
 
 const root          = document.getElementById('drillRoot');
 const progressText  = document.getElementById('progressText');
