@@ -10,6 +10,57 @@
 
 
 -- =====================================================================
+-- 2026-04-25 — Paddle payments
+-- =====================================================================
+
+-- Q8. Paid users — who's bought, when, and at what tier.
+select email, display_name, paid_tier, paid_at, paid_transaction_id
+from public.paid_users;
+
+
+-- Q9. Payment counts by window.
+select
+  count(*)                                             as paid_all_time,
+  count(*) filter (where paid_at >= now() - interval '24 hours') as paid_last_24h,
+  count(*) filter (where paid_at >= now() - interval '7 days')   as paid_last_7d,
+  count(*) filter (where paid_at >= now() - interval '30 days')  as paid_last_30d
+from public.users
+where paid_at is not null;
+
+
+-- Q10. Unmatched transactions — Paddle payments where the customer's email
+--      isn't on our users table yet. Manual reconciliation candidates.
+--      If a row shows up here, you likely need to whitelist + pay-flag the
+--      user manually once they sign up (or reach out to them directly).
+select event_id, transaction_id, customer_email, price_id,
+       amount_cents, currency, received_at
+from public.unmatched_transactions;
+
+
+-- Q11. Full revenue + conversion funnel: signups → onboarded → paid.
+select
+  count(*)                                                 as total_users,
+  count(*) filter (where onboarded_at is not null)         as onboarded,
+  count(*) filter (where first_use_at is not null)         as first_used,
+  count(*) filter (where paid_at is not null)              as paid,
+  round(100.0 * count(*) filter (where paid_at is not null)
+              / nullif(count(*), 0), 2)                    as pct_paid,
+  round(100.0 * count(*) filter (where paid_at is not null)
+              / nullif(count(*) filter (where first_use_at is not null), 0), 2)
+    as pct_paid_of_active
+from public.users;
+
+
+-- Q12. Full Paddle event stream — includes all event types (not just
+--      transaction.completed). Useful for debugging delivery issues.
+select event_id, event_type, transaction_id, customer_email,
+       matched_auth_user_id, price_id, amount_cents, currency, received_at
+from public.paddle_transactions
+order by received_at desc
+limit 50;
+
+
+-- =====================================================================
 -- 2026-04-25 — signup + onboarding + minutes metering
 -- =====================================================================
 

@@ -10,6 +10,8 @@
 //
 // Called after a successful translation in /api/translate and /api/voice-translate.
 
+import { sendWelcomeEmail } from './welcome-email.js';
+
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const ANON_KEY     = process.env.SUPABASE_ANON_KEY;
 const SERVICE_KEY  = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -35,7 +37,10 @@ export async function markFirstUse(authHeader, eventType = 'translation') {
   const user = await resolveAuthUser(authHeader);
   if (!user) return;
   try {
-    await fetch(
+    // return=representation lets us detect whether the row actually got
+    // updated (i.e. first_use_at was null before this call). If the array
+    // is empty the user already had first_use_at set — a no-op.
+    const res = await fetch(
       `${SUPABASE_URL}/rest/v1/users?auth_user_id=eq.${encodeURIComponent(user.id)}&first_use_at=is.null`,
       {
         method: 'PATCH',
@@ -43,7 +48,7 @@ export async function markFirstUse(authHeader, eventType = 'translation') {
           apikey: SERVICE_KEY,
           authorization: `Bearer ${SERVICE_KEY}`,
           'content-type': 'application/json',
-          prefer: 'return=minimal',
+          prefer: 'return=representation',
         },
         body: JSON.stringify({
           first_use_at: new Date().toISOString(),
@@ -51,6 +56,14 @@ export async function markFirstUse(authHeader, eventType = 'translation') {
         }),
       }
     );
+    if (res.ok) {
+      const rows = await res.json().catch(() => []);
+      if (Array.isArray(rows) && rows.length > 0) {
+        // First-use moment just happened — fire the welcome email.
+        // welcome-email.js has its own CAS guard against duplicates.
+        sendWelcomeEmail(user.id).catch(() => {});
+      }
+    }
   } catch (err) {
     console.error('markFirstUse failed (non-fatal)', err?.message);
   }

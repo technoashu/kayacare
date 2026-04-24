@@ -256,6 +256,12 @@
         <p class="under-cta">
           Secure checkout via <a href="https://www.paddle.com" rel="noopener">Paddle</a> · <a href="/refund-policy.html">14-day money-back</a> · EU VAT handled for you.
         </p>
+        <!-- Replaces the CTA when the signed-in user has already paid. -->
+        <div id="alreadyPaidBox" hidden style="margin-top:18px;padding:18px;background:rgba(154,172,146,0.18);border:1px solid #6E8E63;border-radius:12px;text-align:center;">
+          <div style="font-size:15px;font-weight:700;color:#4C6445;margin-bottom:4px;">You're a founding member.</div>
+          <div style="font-size:13px;color:#5A4E42;margin-bottom:12px;">Thanks for backing us early. Jump straight to the app.</div>
+          <a href="/app/" style="display:inline-block;padding:10px 18px;background:#6E8E63;color:#FBFAF5;text-decoration:none;font-weight:700;font-size:13.5px;border-radius:10px;">Open dashboard →</a>
+        </div>
       </div>
     </div>
 
@@ -362,6 +368,45 @@
       });
     });
   }
+
+  // ===== paid-state check =====
+  // If the visitor is signed in AND already paid, hide the CTA and show
+  // "you're a founding member" instead. Avoids double-charges and feels
+  // polished. Uses dynamic import so we don't force supabase-js on every
+  // pricing pageview for non-signed-in users.
+  (async () => {
+    try {
+      const cfgRes = await fetch('/api/config');
+      if (!cfgRes.ok) return;
+      const cfg = await cfgRes.json();
+      if (!cfg?.supabaseUrl || !cfg?.supabaseAnonKey) return;
+      const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
+      const supabase = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
+        auth: { persistSession: true, autoRefreshToken: true },
+      });
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;  // not signed in, show CTA as normal
+      const { data: profile } = await supabase
+        .from('users')
+        .select('paid_at')
+        .eq('auth_user_id', session.user.id)
+        .maybeSingle();
+      if (profile?.paid_at) {
+        // Already paid — hide CTA, show "you're a member" card
+        const ctaBtn   = document.getElementById('checkoutCta');
+        const underCta = document.querySelector('.under-cta');
+        const paidBox  = document.getElementById('alreadyPaidBox');
+        if (ctaBtn)   ctaBtn.hidden = true;
+        if (underCta) underCta.hidden = true;
+        if (paidBox)  paidBox.hidden = false;
+      }
+    } catch (err) {
+      // Graceful fallback — if the paid check fails, we still show the
+      // checkout button. Better to risk one "I already paid" confusion
+      // than block the signup path entirely.
+      console.warn('[kaya] paid-state check failed', err?.message);
+    }
+  })();
 </script>
 
 </body>
