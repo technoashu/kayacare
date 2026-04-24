@@ -26,6 +26,24 @@
 
 ## decision log (reverse chronological — append on top)
 
+### 2026-04-25 — auth pivot to email+password, whitelist gate, Resend SMTP
+
+Pivoting the signin story after user testing. OTP-only felt clunky — Supabase default sender looked like bot-spam, copying the code from mobile email was fiddly. Also, for POC we want control over who gets access (early-access model, hand-curated).
+
+**Auth:** standard **email + password** as primary login. OTP demoted to password-reset / email-verification only. See US-1 in `POC-USER-STORIES.md`.
+
+**Deliverability:** Supabase Auth now routes all transactional emails through **Resend via custom SMTP**. Sender becomes `Kaya <hello@kayacare.app>` — same identity already used by the waitlist emails. Operator action: configure SMTP in Supabase Dashboard → Project Settings → Auth → SMTP Settings (host `smtp.resend.com`, port `465`, user `resend`, pass = Resend API key).
+
+**Email template:** the minimal template (huge monospace code as first readable line, no images, no tracking pixels) replaces the decorative one. Code is always copy-paste friendly on any mail client.
+
+**Whitelist gate:** new `public.users.whitelisted_at` column. Signin blocks non-whitelisted users with a "You're on the waitlist" screen. Whitelisting is manual SQL by the operator for POC (no admin UI).
+
+**Why not 4-digit PIN (founder's first idea):** security floor too low (10k combos, brute-forceable) + still requires OTP at setup for email verification, so the OTP step isn't removed, just moved. Email+password is the standard pattern users already know; OTP becomes the fallback.
+
+**Why not Google SSO (was on the table):** founder chose to skip for now. Email+password covers the main pain. SSO can come later if drop-off data shows it's still too high.
+
+**Wispr:** credits exist but no public dev API is documented on wisprflow.ai. Consumer dictation desktop app. **Parked** until founder surfaces the onboarding doc that explains what the credits actually unlock. If there's a private-beta STT API, it would slot in as a primary STT option or a quality fallback to Groq Whisper.
+
 ### 2026-04-24 (latest+2) — email OTP signin shipped
 
 Built to unlock the GrowthX Revenue rubric's biggest parameter (signups, 20x weight, 80 pts).

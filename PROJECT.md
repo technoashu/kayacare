@@ -73,14 +73,24 @@ POC checklist status markers:
 - ⬜ Copy button on output
 - ⬜ WhatsApp / email share buttons on output
 
+### 1a. dashboard + feature restructure (see US-9, US-10)
+- ⬜ `/app/` becomes a **dashboard** (greeting + two feature cards + minutes meter + optional patient-session link)
+- ⬜ Current `/app/` translator moves to `/app/translator/`; all inbound links updated
+- ⬜ Output language picker v2 — English + German featured pills + searchable list for rest
+- ⬜ Practice mode v2 — flip-card animation · cumulative scoring (today + lifetime) · improved copy · schema `public.practice_attempts` + view `public.practice_totals`
+
 ### 2. signup
-- ✅ **Email OTP sign-in** shipped 2026-04-24. Supabase Auth. `/app/signin/` captures email → Supabase sends 6-digit code → user types it → signed in. No password. Trigger on `auth.users` auto-creates a `public.users` row.
+- ✅ **Email OTP sign-in** shipped 2026-04-24. Being pivoted to email + password (see below).
 - ✅ **Route guard** on `/app/`, `/app/consent/`, `/app/practice/` — unsigned users redirect to `/app/signin/`.
 - ✅ **First-use event logging** — `/api/translate` and `/api/voice-translate` call `markFirstUse()` after a successful translation, which PATCHes `public.users.first_use_at = now()` (idempotent — only runs if null).
 - ✅ **Signup metric query** — `select * from public.signup_metrics;` returns total users + signups with first-use event, lifetime and last-4-days.
-- ⬜ Welcome screen (deferred — signin → consent → translator is the onboarding for now)
-- ⬜ Native language picker (deferred to V2)
-- ⬜ German level picker A1/A2/B1/B2+ (deferred to V2)
+
+**Auth pivot (under build 2026-04-25) — see US-1, US-11, US-12 in `POC-USER-STORIES.md`:**
+- ⬜ Email + password as primary login (OTP stays only for email-verification + password reset)
+- ⬜ Supabase Auth routed through Resend via custom SMTP — sender becomes `Kaya <hello@kayacare.app>`
+- ⬜ Minimal OTP email template (plain-text code, no styling that could render as non-copyable image)
+- ⬜ Whitelist gate — `public.users.whitelisted_at` column; signin blocks non-whitelisted users with waitlist message
+- ⬜ Signin drop-off telemetry — `public.signin_events` table + funnel view
 
 ### 3. consent
 - ✅ App-level consent screen before first translation (`/app/consent/index.html`)
@@ -99,6 +109,11 @@ POC checklist status markers:
 - ⬜ Server-side entitlement check (no `/api/` endpoint verifies payment)
 - ⬜ Gating — paid features are not actually gated anywhere
 - ⬜ Production Paddle config (currently sandbox only)
+
+### 5a. positioning copy (under revision 2026-04-25)
+- ⬜ Replace all **"GDPR compliant"** marketing claims with **"Care-home-safe"** wording (brand-distinctive, clinical-feeling, less legalese). Sweep: `index.html`, `pricing.html`, any feature callout that uses "GDPR" as marketing rather than as a legal statement. Keep the legal GDPR wording intact in `privacy.html` / `impressum.html` / `terms.html` — those are legal declarations, not marketing.
+- ⬜ Landing hero CTAs revert to waitlist-primary: **"Join the waitlist for early access"** (primary) + **"Already invited? Sign in"** (secondary, `/app/signin/`). Nav CTA: *"Join waitlist"*.
+- ⬜ FAQ: rewrite the *"Does Kaya work without internet?"* answer to match current state (online-only for POC; offline is V2).
 
 ### 6. what's built out-of-POC-scope (fine to keep, don't expand)
 

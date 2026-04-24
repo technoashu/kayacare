@@ -34,15 +34,23 @@ Landing
 
 ## user stories
 
-### US-1 — sign in
-As a caregiver, I want to sign in with my email and a 6-digit code, so I don't manage a password on my phone.
+### US-1 — sign in — email + password, standard pattern
+OTP-only proved clunky in testing (Supabase default sender looked like bot-spam, copying the 6-digit code was fiddly on mobile email clients). Shifting to standard email + password with OTP kept only as the password-reset fallback.
 
-**Acceptance**
-- Email-only field, one-tap send.
-- 6-digit code arrives in < 90s (Supabase default mail; spam-bucket risk).
-- Session persists ~1 week without re-auth.
+**Primary path: email + password**
+- Signup: email + password (min 8 chars, no forced complexity rules for POC). Submit creates `auth.users` with email-confirmation pending; 6-digit OTP emailed; user verifies; account is active.
+- Signin: email + password. One screen, two fields. Session persists ~1 week.
+- Forgot password: enter email → receive OTP → enter OTP + new password → signed in.
 
-**Status:** ✅ built (needs Supabase OTP length set to 6 + email template customized — in progress 2026-04-24).
+**Email deliverability + branding**
+- **Supabase Auth routes through Resend via custom SMTP** (not Supabase's default mailer). Sender: `Kaya <hello@kayacare.app>`. Better inbox placement, recognizable brand.
+- **OTP email template (password-reset + email-verification only now) is minimal-styling.** The 6-digit code is the first readable line, huge monospace, zero images or fancy CSS that could render as a non-copyable block.
+
+**Whitelist gate** — only whitelisted users can actually sign in. See US-11.
+
+**Telemetry** — every step emits an event so drop-off is visible. See US-12.
+
+**Status:** 🟡 OTP-only shipped 2026-04-24; email+password + Resend SMTP + new template + whitelist gate under build.
 
 ---
 
@@ -82,7 +90,7 @@ As a signed-in caregiver, I want to open the translator and translate voice or t
   - ✗ *Rough guess*
 - **Copy** button (clipboard).
 - **Hear it** button — ElevenLabs natural voice (Web Speech API fallback only if network fails or key missing).
-- **Output-language picker** at the top — English default, hint under: *"Currently English only. More languages coming."*
+- **Output-language picker** at the top — **English and German are featured pills, side by side** (both fully functional via the cascade). A search input below filters the rest of the 30+ languages, all marked "Coming soon" for now. Selecting a "Coming soon" language shows the hint *"Kaya currently replies in English or German. Your selected language will activate as we expand."*
 - **Scroll-back list** of the last 5 translations in the session — each one still has Copy + Hear it so caregivers can reference earlier turns.
 
 **Acceptance**
@@ -160,6 +168,117 @@ As a caregiver finishing a shift, I want to end the patient session and see a sh
 - localStorage cleared; translator still usable without patient context afterward.
 
 **Status:** ✅ built (via `session.js` `endSession()`).
+
+---
+
+### US-9 — post-login dashboard — pick what you're doing today
+As a signed-in, onboarded caregiver, I want to land on a clean dashboard and pick between *translate* and *practice* as distinct features — not be dumped into one of them. Patient-session stays optional, low-key.
+
+**URL restructure**
+- `/app/` — **dashboard** (new)
+- `/app/translator/` — current `/app/` content moves here
+- `/app/practice/` — unchanged
+- `/app/consent/` — unchanged (reached only via dashboard's patient-session CTA)
+- All inbound links (`/pricing.html`, `/thanks.html`, landing page footer, signin/onboarding redirect targets) update from `/app/` to `/app/translator/` where they specifically meant the translator, and to `/app/` where they meant "open the app."
+
+**Dashboard contents**
+1. Greeting: *"Hi, [display_name]."*
+2. Two primary feature cards, equal weight, clickable tiles:
+   - **Translate** — subtitle *"Real-time German ⇄ English with medical context."* → `/app/translator/`
+   - **Practice** — subtitle *"Drill handover phrases."* Shows today's + lifetime score badge if > 0. → `/app/practice/`
+3. Voice-minutes meter (visible, secondary prominence) — unchanged from current implementation.
+4. Patient-session card — only if an active session is in localStorage. Otherwise a subtle link at the bottom: *"Start a patient session (optional)"* → `/app/consent/`.
+
+**Status:** ⬜ not started.
+
+---
+
+### US-10 — practice mode v2 — flip-card drills that feel valuable
+As a caregiver, I want a practice session that feels satisfying, shows me progress across days, and makes me want to come back. Not a toy.
+
+**Interaction model — flip card**
+- Each card shows one German medical sentence. A **Hear it** button plays it (Sarvam TTS).
+- User types (or speaks via mic) what they think it means in English.
+- Submit → the card **3D-flips** to reveal:
+  - Accepted translation
+  - Score 0–100 for this card
+  - Micro-highlights: *what you got* · *what you missed*
+- Tap "Next card" → next phrase slides in.
+
+**Copy — remove novice wording**
+Current copy sounds like a children's quiz. New copy:
+
+| surface | old | new |
+|---|---|---|
+| page intro | "Practice *understanding* German." | "Your practice ground. Sharpen the medical German you'll use on shift." |
+| input prompt | "what do you think it means" | "Listen, then tell Kaya what it means" |
+| correct | "Got it." | "Solid — you caught the key terms." |
+| close | "Close — one detail missed." | "Close — sense is right, one word to refine." |
+| partial | "Partial — you got the gist." | "You got the gist — here's the precise phrasing." |
+| wrong | "Not quite." | "Different meaning — here's the gist." |
+
+**Cumulative scoring**
+- **Per-card** score 0–100 (current, keep)
+- **Session average** at end of deck (current, keep)
+- **Today's total** — sum of this-card scores within the current calendar day (new — persisted server-side)
+- **Lifetime total** — sum of all card scores ever (new)
+- Both shown as a small top-of-page strip when the user opens `/app/practice/`: *"Today: 240 · Lifetime: 2,840"*
+
+**Schema**
+- New table `public.practice_attempts` — one row per answered card: `auth_user_id, card_id, score, verdict, created_at`
+- Derived view `public.practice_totals` — `user_id, today_total, lifetime_total, cards_today, cards_lifetime`
+
+**Explicitly out of scope (per founder direction)**
+- NO shareable score card / virality artifact
+- NO XP/badges/levels (feels patronizing to medical professionals)
+- NO leaderboards
+
+**Status:** ⬜ not started. **POC plan:** build one fully-working flip card in isolation (one phrase, animation + scoring + copy) before scaling to the full deck. Get eyes on the flip feel + copy tone before committing.
+
+---
+
+### US-11 — whitelist gate (hard) — early-access model
+As the operator, I want control over who can actually sign in while Kaya is in limited beta. Waitlist stays as the default public path; whitelisted users get in.
+
+**Mechanism**
+- New column `public.users.whitelisted_at timestamptz` (default null)
+- On successful Supabase Auth signin, the signin page queries `public.users.whitelisted_at` for the signed-in user.
+- **Whitelisted** → proceed to onboarded-check → translator dashboard.
+- **Not whitelisted** → friendly blocker page: *"You're on the waitlist for Kaya. We'll email you the moment your access is ready."* Button back to `/`.
+- Founder whitelists users by running `update public.users set whitelisted_at = now() where email = 'x@y.com';` in Supabase SQL editor. No admin UI yet (POC).
+
+**Landing page changes**
+- Hero primary CTA goes back to *"Join the waitlist for early access"* (→ `#waitlist`)
+- Hero secondary CTA: *"Already invited? Sign in"* (→ `/app/signin/`)
+- Nav CTA becomes *"Join waitlist"* (→ `#waitlist`)
+- Footer keeps the *"Try the translator"* link for directly-invited users who landed from a shared link.
+- FAQ copy: rewrite "Does Kaya work without internet?" answer to match current reality (online-only for POC).
+
+**Status:** ⬜ not started.
+
+---
+
+### US-12 — signin drop-off telemetry
+As operator, I want to know where users fall off in the signup/signin flow so I fix the real bottleneck, not my guess.
+
+**Events (metadata-only, GDPR-safe — no emails stored in event rows)**
+- `signup_email_submitted`
+- `signup_password_set`
+- `signup_email_verified` — OTP confirmed
+- `signin_attempted`
+- `signin_succeeded`
+- `signin_failed` with `failure_reason` (string enum: `invalid_password`, `not_whitelisted`, `email_not_verified`, etc.)
+- `forgot_password_requested`
+- `forgot_password_completed`
+
+**Schema**
+- New table `public.signin_events` — `id, anon_session_id uuid, auth_user_id uuid nullable, event_type text, failure_reason text nullable, user_agent text, created_at timestamptz`
+- `anon_session_id` is a client-generated UUID stored in localStorage before auth — lets us stitch pre-auth events (email submitted, password set) to post-auth events (signin succeeded).
+
+**Queries**
+- `public.signin_funnel` view — drop-off rates at each step over last-N days. Committed to `waitlist/supabase/queries.sql`.
+
+**Status:** ⬜ not started.
 
 ---
 
