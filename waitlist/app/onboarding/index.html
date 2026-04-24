@@ -106,6 +106,27 @@
   .submit-btn:active { transform: translateY(1px); }
   .submit-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
+  .skip-btn {
+    display: block;
+    width: 100%;
+    margin-top: 10px;
+    padding: 12px 18px;
+    font-family: var(--jakarta); font-size: 14px; font-weight: 600;
+    color: var(--ink-soft);
+    background: transparent;
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .skip-btn:hover:not(:disabled) { color: var(--ink); border-color: var(--ink); }
+  .skip-btn:disabled             { opacity: 0.45; cursor: not-allowed; }
+  .skip-hint {
+    text-align: center;
+    font-size: 11.5px; color: var(--ink-mute);
+    margin-top: 6px;
+  }
+
   .msg { padding: 11px 14px; border-radius: 10px; font-size: 13.5px; line-height: 1.45; margin-bottom: 14px; }
   .msg--info  { background: var(--sage-soft);  color: var(--sage-deep); border: 1px solid rgba(110,142,99,0.2); }
   .msg--error { background: var(--coral-soft); color: var(--coral-deep); border: 1px solid rgba(184,100,74,0.2); }
@@ -217,6 +238,8 @@
     </div>
 
     <button type="submit" class="submit-btn" id="submitBtn" disabled>Continue to translator</button>
+    <button type="button" class="skip-btn" id="skipBtn" disabled>Skip for now</button>
+    <p class="skip-hint">You can fill this in later from settings. The consent tick above is required.</p>
   </form>
 
   <p class="footer-note">
@@ -268,6 +291,7 @@ const displayName  = document.getElementById('displayName');
 const primaryLang  = document.getElementById('primaryLanguage');
 const appConsent   = document.getElementById('appConsent');
 const submitBtn    = document.getElementById('submitBtn');
+const skipBtn      = document.getElementById('skipBtn');
 const msgEl        = document.getElementById('msg');
 
 function showMsg(text, kind = 'info') {
@@ -281,6 +305,7 @@ function updateSubmitState() {
   const langOk    = !!primaryLang.value;
   const consentOk = appConsent.checked;
   submitBtn.disabled = !(nameOk && langOk && consentOk);
+  skipBtn.disabled   = !consentOk;  // skip requires only the consent tick
 }
 [displayName, primaryLang, appConsent].forEach(el => {
   el.addEventListener('input',  updateSubmitState);
@@ -328,6 +353,53 @@ form.addEventListener('submit', async (e) => {
     showMsg(`Couldn't save your profile (${err.message}). Try again in a moment.`, 'error');
     submitBtn.disabled = false;
     submitBtn.textContent = 'Continue to translator';
+  }
+});
+
+// Skip-for-now: same endpoint, but sends empty name/language. Server now
+// treats both as optional; app_consent is still required (it's the voice-
+// processing permission, not a preference).
+skipBtn.addEventListener('click', async () => {
+  if (skipBtn.disabled) return;
+  clearMsg();
+  submitBtn.disabled = true;
+  skipBtn.disabled = true;
+  skipBtn.textContent = 'Saving…';
+
+  const germanLevelInput = form.querySelector('input[name="germanLevel"]:checked');
+  const payload = {
+    display_name:     '',                               // deferred
+    primary_language: '',                               // deferred
+    german_level:     germanLevelInput ? germanLevelInput.value : null,
+    app_consent:      appConsent.checked,
+  };
+
+  try {
+    const res = await fetch('/api/user-profile', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'authorization': `Bearer ${authSession.access_token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `server_error_${res.status}`);
+    }
+    try {
+      localStorage.setItem('kaya.onboarded.v1', JSON.stringify({
+        user: authSession.user.id,
+        name: '',
+        at:   new Date().toISOString(),
+      }));
+    } catch { /* ignore */ }
+    window.location.replace('/app/');
+  } catch (err) {
+    console.error('[kaya] skip failed', err);
+    showMsg(`Couldn't skip (${err.message}). Try again.`, 'error');
+    skipBtn.textContent = 'Skip for now';
+    updateSubmitState();
   }
 });
 </script>

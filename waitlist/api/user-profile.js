@@ -56,12 +56,17 @@ export default async function handler(req) {
   try { body = await req.json(); }
   catch { return json(400, { error: 'invalid_json' }); }
 
+  // Name and language are both optional — users can skip onboarding and
+  // fill their profile later. Only app_consent is strictly required because
+  // it's the voice-processing permission, not preferences.
   const displayName = typeof body.display_name === 'string' ? body.display_name.trim().slice(0, 32) : '';
-  if (!displayName) return json(400, { error: 'display_name_required' });
 
-  const primaryLanguage = typeof body.primary_language === 'string' ? body.primary_language.trim() : '';
-  if (!PRIMARY_LANGUAGES.has(primaryLanguage)) {
-    return json(400, { error: 'invalid_primary_language' });
+  let primaryLanguage = null;
+  if (body.primary_language != null && body.primary_language !== '') {
+    if (!PRIMARY_LANGUAGES.has(body.primary_language)) {
+      return json(400, { error: 'invalid_primary_language' });
+    }
+    primaryLanguage = body.primary_language;
   }
 
   let germanLevel = null;
@@ -85,7 +90,7 @@ export default async function handler(req) {
         prefer: 'return=representation',
       },
       body: JSON.stringify({
-        display_name:     displayName,
+        display_name:     displayName || null,
         primary_language: primaryLanguage,
         german_level:     germanLevel,
         onboarded_at:     new Date().toISOString(),

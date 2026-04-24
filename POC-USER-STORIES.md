@@ -69,9 +69,15 @@ As a new caregiver, I want to give Kaya a minimal profile and agree to voice-pro
 4. **App consent tick** — *required*.
    Text: *"I understand Kaya processes my voice to translate. I will not record any patient without their explicit consent."*
 
+**Skip-for-now path**
+- A secondary **"Skip for now"** button below the main submit, enabled as soon as the consent tick is checked. Consent is non-skippable because it's the voice-processing permission, not a preference.
+- Skip sends an empty `display_name` and `primary_language` to `/api/user-profile` — server treats both as optional; only `app_consent` is strictly required.
+- Dashboard handles null `display_name` by falling back to *"Hi there."* for the greeting. Missing language doesn't block translation (cascade auto-detects input; output defaults to English).
+- User can complete their profile later from settings (future — no UI for that yet).
+
 **On submit:** writes to `public.users`, sets `onboarded_at = now()`, redirects to `/app/`.
 
-**Status:** ⬜ to build (next step).
+**Status:** 🟡 shipped 2026-04-25; skip-for-now added 2026-04-25 after founder feedback that onboarding was blocking post-reset users.
 
 ---
 
