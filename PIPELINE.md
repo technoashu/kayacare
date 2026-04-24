@@ -1,0 +1,224 @@
+# Kaya pipeline — the brain
+
+> The "brain" of Kaya: STT, translation, glossary, TTS, confidence, payment.
+> `PROJECT.md` tracks *what* we're shipping. This doc tracks *how* the engine works.
+> Append to the decision log when any layer changes. Don't rewrite history.
+> Last updated: 2026-04-24
+
+---
+
+## current state (as-built)
+
+| layer | engine | where | license | notes |
+|---|---|---|---|---|
+| STT | Groq Whisper-large-v3-turbo | cloud API | Groq ToS | auto-detects DE/EN |
+| Translation primary | Gemini 2.5 Flash-Lite | cloud API | Google ToS | one-shot transcribe+translate path (`voiceViaGemini`) |
+| Translation fallback 1 | Groq Llama-3.3-70B | cloud API | Groq ToS | text-only |
+| Translation fallback 2 | MyMemory | public API, no key | community | no confidence score |
+| Translation fallback 3 | Helsinki-NLP opus-mt-de-en | server-side | Apache 2.0 | last resort |
+| Medical glossary | 93 hand-curated DE↔EN pairs | `/api/_lib/translate-prompt.js` | ours | advisory (prompt-embedded) |
+| Confidence flag | LLM self-reported, 1–5 scale | in prompt schema | — | no back-translation check |
+| TTS | Web Speech API (browser native) | client-side | browser ToS | picks Apple premium / Google neural voices |
+| Payment | Paddle (sandbox) | `/pricing.html` | Paddle ToS | **no production keys, no entitlement check** |
+| Waitlist | Supabase + Resend | cloud | vendor ToS | outside POC "brain" scope |
+
+---
+
+## decision log (reverse chronological — append on top)
+
+### 2026-04-24 (latest+2) — email OTP signin shipped
+
+Built to unlock the GrowthX Revenue rubric's biggest parameter (signups, 20x weight, 80 pts).
+
+**Stack:** Supabase Auth (built-in OTP via email provider), `@supabase/supabase-js@2` loaded from `esm.sh` CDN on the client — no bundler.
+
+**Flow:** `/app/signin/` → email → 6-digit code → `verifyOtp` → session in localStorage (SDK default) → redirect to `/app/consent/` (or `/app/` if patient session already exists).
+
+**Schema:** `supabase/2026-04-24-add-users-and-first-use.sql`. New `public.users` table (linked to `auth.users`). DB trigger auto-creates the row on signup. `first_use_at` column gets flipped server-side by `/api/translate` + `/api/voice-translate` after a successful call. Submission metric view: `public.signup_metrics`.
+
+**Signup counting rule:** a row in `public.users` counts as a signup only when `first_use_at` is non-null — matching the rubric's *"email + first-use event"* definition. Idempotent via PostgREST filter `first_use_at=is.null` on the PATCH.
+
+**Public config pattern:** `/api/config` returns `{ supabaseUrl, supabaseAnonKey }` so the client bootstraps Supabase without keys committed to git. Anon key is a "publishable" key — browser-safe, protected by row-level security on every table.
+
+**Explicitly not built (time):**
+- Password option — OTP-only, per founder's call (mobile UX, no reset flow).
+- Welcome / onboarding screen — signin → consent → translator is the onboarding.
+- Native-language picker, German-level picker — deferred to V2.
+- Resend-based deliverability for OTPs — using Supabase default for now; post-submission wire SMTP through Resend for better inbox placement.
+- Per-request token refresh — token captured at page load, relies on Supabase SDK's `autoRefreshToken`. Edge case: 1hr+ open tab can have stale token in JS memory; translation still works, first-use logging silently no-ops. Acceptable for POC.
+
+### 2026-04-24 (latest+1) — quality improvement loop
+
+Two tracks, complementary:
+
+**User signal (real-time):** thumbs up/down on every translation. Low-friction UX. Thumbs-down can optionally surface a correction field. Ties back to the specific translation via `event_id` returned from `/api/voice-translate.js`.
+
+**Gold standard eval (batch):**
+- `/eval/gold-standard.tsv` — ~150 DE↔EN eldercare phrase pairs, hand-verified by a native German reviewer. Committed to repo, versioned.
+- `/eval/run.js` runs the current pipeline over the set, produces a quality score (exact match + semantic similarity + medical-term retention).
+- Doubles as a **regression test**: run before and after every glossary/prompt change, ship only if score improves.
+
+**Fine-tune loop:** bi-weekly (or per-release) batch job.
+- **Scope clarified: glossary + prompt updates, not model weight training.** If we ever go to model fine-tuning, it's a new major decision.
+- Source data: telemetry (thumbs-down, low-confidence, validator misses, back-translation divergence).
+- Process: cluster failing phrases → human review top 20 → edit glossary/prompt → regression test → ship.
+- Every release that ships a fine-tune update gets a decision-log entry here explaining what cluster drove the change.
+
+**Telemetry pipe confirmed as option A (thin, queryable).** No dashboard in POC. Supabase SQL editor is the query surface. Aggregation + dashboards deferred.
+
+**Open dependency:** the gold standard needs a **native German speaker with eldercare context** to curate. Founder to source — without this, regression tests are meaningless.
+
+### 2026-04-24 (latest) — telemetry + confidence honesty principle
+
+Two decisions tied together:
+
+**Telemetry:** quality metrics live in `PROJECT.md` "success metrics." They're only measurable if we capture events. Plan:
+- Metadata-only events by default (confidence tier, divergence, engine, timestamps — no content)
+- Content-level capture is opt-in ("help improve Kaya" toggle, default OFF)
+- Event pipe: `POST /api/telemetry` → Supabase `translation_events`
+- Weekly aggregation job produces success-metric numbers
+
+**Confidence honesty principle** — applies to any quality check (confidence score, back-translation, validator lookup), not just offline:
+
+> When a quality check can't be run for *any* reason, the UI says so explicitly. It does not silently show a translation with no badge. Possible states: `pending`, `unavailable`, `deferred`.
+
+Specific case raised by user: in offline mode (V2), back-translation confidence can't run. UI must surface `pending` and the check must run retroactively on reconnect, updating the badge. Same principle already applies today to the MyMemory fallback (no confidence → labeled "Backup translator — double-check").
+
+Why this matters: silently hiding a confidence badge reads to the user as "we trust this translation," which is a lie if we haven't checked. In eldercare that lie has real downside.
+
+### 2026-04-24 (later) — glossary scale-up + back-translation + offline deferred
+
+Decisions made after reviewing 7 candidate medical-term libraries:
+
+- **Glossary target: ~1000 pairs.** 93 existing + ~900 filtered from **MeSpEn_Glossaries EN-DE** (CC-BY 4.0, ~19k pairs, pro-translator sourced). Filter criteria: eldercare-relevant — ADLs, symptoms, vitals, common meds, conditions, body parts, emergency phrases. Drop surgical, oncology, rare disease.
+- **Server-side validators: glutanimate DE + EN wordlists + ICD-10-GM.** Used only for "is this output a known medical term?" post-translation check. **Never shipped to the client.** Live in `/api/_lib/validators/` (to-be-created).
+- **GPL-3 status:** glutanimate wordlists are GPL-3. Assumed OK for now, lawyer check in progress. Server-side-only usage pattern (never bundled to client) is the conservative interpretation that probably avoids copyleft. If lawyer says not OK, swap to CC-BY / MIT-licensed alternatives or drop validators entirely.
+- **Back-translation confidence: IN scope for POC.** Implementation: after primary translation (DE→EN), run EN→DE back-translation with a different model (Groq Llama, not Gemini). Compare semantic similarity. High divergence → flag low confidence. Run async so user sees primary translation immediately, confidence badge updates when back-translation returns.
+- **Offline mode: OUT of POC scope, IN for main product.** The WASM pipeline (whisper.cpp + Helsinki + Piper) is deferred. Revisit engine choices when building offline — the landscape may have changed by then (better WASM Whisper, better mobile models, WebGPU maturity).
+
+### performance plan for the 1000-pair glossary
+
+Scaling from 93 to 1000 pairs takes the system prompt from ~1.5k to ~16k tokens per request. Performance plan to keep translations feeling instant:
+
+1. **Gemini implicit caching (automatic, free)** — same system-prompt prefix across requests is cached automatically. After the first request of a session, the 16k glossary tokens cost ~75% less and return faster. **This is the primary lever.**
+2. **Stable prompt ordering** — glossary + system instructions go *before* the variable user input. This is what lets caching work. No glossary string interpolation.
+3. **Explicit context caching API (Gemini)** — consider if implicit caching isn't enough. Manually cache the glossary with a long TTL (hours), reference it by ID in each request. Reduces both cost and latency further, adds complexity.
+4. **Session warmup** — fire a tiny request (e.g., translate "hallo") when the user lands on the translator page, before they speak. Primes the cache so their first real translation is fast.
+5. **Back-translation runs async** — show primary translation immediately, update confidence badge when back-translation returns (~300–500ms later). User doesn't wait for the check.
+6. **Streaming output** — if Gemini returns tokens as they're generated, render them live. First-token latency matters more than total latency for perceived speed.
+7. **Fallback: dynamic subset selection** — only if metrics show the 16k prompt still hurts. Detect keywords in input, load only ~100 most-relevant glossary pairs. Adds engineering complexity; skip unless needed.
+
+Priority: 1, 2, 4, 5, 6 now. 3 if needed. 7 only if metrics demand it.
+
+### 2026-04-24 — drift from the 2026-04-23 starting plan
+
+Starting plan (the stack we wrote down before building) lived in the scoping doc. Every layer moved in the first 24 hours of building. Here's what changed and why. **Reasons marked `(guess)` are my inference from code — founder to confirm.**
+
+#### STT: whisper.cpp WASM (in-browser) → **Groq Whisper-large-v3-turbo (cloud)**
+- dropped: `@xenova/whisper-web` + `whisper-small` running locally in the browser
+- why (guess): WASM bundle size + cold-start latency on mobile browsers was the likely blocker. Groq API is faster and uses a bigger model (large-v3-turbo > small).
+- tradeoff we accepted: requires internet. The "offline fallback" goal from the original plan is deferred.
+
+#### TTS: Piper WASM → **Web Speech API (browser native)**
+- dropped: Piper WASM voices bundled into the app
+- why (guess): Piper WASM bundle is several MB per voice. Browser-native `speechSynthesis` gives us Apple/Google neural voices for free with zero bundle cost.
+- tradeoff: voice quality/consistency varies by device. iPhones with Siri voices = excellent. Old Android = robotic.
+
+#### Translation primary: Gemini 1.5 Flash → **Gemini 2.5 Flash-Lite**
+- why: 2.5 Flash-Lite is newer, cheaper, and faster than 1.5 Flash for this task shape.
+- note: still the 1M-token context window, so the "paste glossary into system instructions" plan still holds.
+
+#### Translation fallback: Helsinki-NLP WASM (in-browser) → **Groq Llama-3.3-70B (cloud) + MyMemory + Helsinki server-side**
+- dropped: Helsinki running in-browser via WASM
+- why (guess): same reason as STT — WASM bundle + mobile cold start. Quality of opus-mt on medical German was also probably underwhelming.
+- added: Groq Llama-3.3 as first fallback (text-only, fast). MyMemory as free third tier. Helsinki now runs server-side as last resort, not in-browser.
+- tradeoff: entire pipeline is online-only now.
+
+#### Glossary source: IATE + MeSH German + SNOMED CT GPS (500–1000 terms) → **93 hand-curated pairs in code**
+- dropped: semantic key-value store sourced from EU/NIH medical vocabularies
+- why (guess): integration complexity — IATE and MeSH are both big, heterogeneous, and licensing-gated in various ways. SNOMED CT requires a separate license. Hand-curating 93 high-frequency eldercare terms was faster and cleaner for POC.
+- tradeoff: coverage is narrow. See "medical-term libraries — evaluation" below for what to add.
+
+#### Confidence: structured output + back-translation fallback → **structured output only**
+- dropped: back-translation as a sanity check when using Helsinki
+- why (guess): not built yet, not rejected.
+- flag: this is one of the top translation-quality gaps. See `PROJECT.md` "known quality issues."
+
+#### Payment: LemonSqueezy / Paddle (undecided) → **Paddle (sandbox)**
+- why: picked one to move forward. Not live yet — no server-side entitlement check, no production key.
+
+---
+
+## past rejected approaches (do not revisit without new info)
+
+From the original scoping doc and from the last 24 hours:
+
+- **Hunspell Medical** — spell-check only, no translations. Not a glossary source.
+- **Medipedia** — scraping / TOS issues.
+- **German Specialist Lexicon** — IATE + MeSH already covered the scope, didn't add value.
+- **DeepL** — considered as translation primary, dropped for free-tier quota limits.
+- **Local WASM pipeline (whisper.cpp + Helsinki + Piper all in-browser)** — dropped for bundle size + mobile cold-start latency. Revisit only if offline mode becomes a hard requirement.
+
+---
+
+## medical-term libraries — evaluation (2026-04-24)
+
+Evaluated against Kaya's use case: **caregiver translation in eldercare, not clinical coding.** The question isn't "can we get more terms" — it's "does this help caregivers translate the everyday medical language they actually hear."
+
+| source | what it is | size | de↔en pairs? | license | verdict |
+|---|---|---|---|---|---|
+| **MeSpEn_Glossaries** (EN-DE) | bilingual medical glossary from pro translators, TSV format | ~19,304 pairs | ✅ yes | CC-BY 4.0 | **🟢 add** — best find. Commercial-safe, substantial, direct pairs. |
+| **glutanimate/wordlist-medicalterms-de** | plain German medical word list | 6,532 terms | ❌ no translations | GPL-3 | 🟡 use for validation only, not as glossary. GPL-3 is a licensing risk if bundled into the app — use server-side as a lookup. |
+| **glutanimate/wordlist-medicalterms-en** | plain English medical word list | 98,119 terms | ❌ no translations | GPL-3 | 🟡 same — validation use only, same GPL-3 caveat. |
+| **ICD-10-GM** (BfArM) | German diagnosis codes, official | tens of thousands | ❌ German only | terms-of-use required | 🟡 validation only. Good for "is this a real German diagnosis term" check, not translation. |
+| **GGPOnc** (JULIELab) | German oncology corpus, annotated | corpus, not glossary | ❌ | access via DKG request | ⬜ skip. Wrong domain (oncology), wrong shape (NLP training corpus), access is gated. |
+| **SNOMED-in-5-minutes** (IHTSDO) | tutorial for SNOMED APIs | — | — | tutorial Apache 2.0; SNOMED itself license-gated | ⬜ skip. Not data. SNOMED CT access requires separate licensing. |
+| **toddy15/medicalterms** | archived German medical terms, moved to Codeberg | unknown from GitHub | unclear | unclear | ⬜ skip. Archived 2023, upstream of glutanimate's fork. Use glutanimate instead. |
+
+### the honest take
+
+**Only MeSpEn moves the translation-quality needle.** The rest are either word lists (not translations), wrong domain (GGPOnc), or license-gated (SNOMED).
+
+### recommended action
+
+1. **Pull MeSpEn EN-DE** (~19k pairs, CC-BY 4.0).
+2. **Do NOT dump all 19k into the prompt** — LLM context pollution + wrong-sense matches will hurt quality more than they help. The 1M-token window makes it *possible*, not *advisable*.
+3. **Filter down to ~400–500 eldercare-relevant pairs** to join the existing 93. Filter by matching against: ADLs, symptoms, vitals, common meds (ATC), common conditions, body parts, emergency phrases. Drop surgical, oncology, rare-disease terms.
+4. **Use glutanimate DE wordlist + ICD-10-GM server-side as validators, not glossary.** After translation, check: does the German output contain terms from these lists? If yes → confidence boost. If the output has a term that looks medical but isn't in any list → flag.
+5. **GPL-3 caveat:** glutanimate wordlists are GPL-3. Using them server-side as a runtime lookup dictionary is probably fine (similar to linking, not distributing). Bundling them into the client would trigger GPL's copyleft. Confirm with legal before shipping. **MeSpEn is CC-BY 4.0 — safe.**
+
+### where the real quality ceiling is (pushback)
+
+More glossary terms is not the main lever. Kaya's biggest translation-quality wins are probably:
+
+1. **Transcription confidence threshold** — if Groq Whisper can't confidently hear the audio, don't translate at all; ask the user to repeat. Current pipeline translates whatever text comes out of Whisper, even if the STT was wrong.
+2. **Back-translation validation** — translate DE→EN, then back EN→DE with a second model, compare. If divergence is high, flag low confidence. Catches the "Fieber → fire" class of errors that LLM self-reported confidence won't catch.
+3. **User-verified glossary (crowd-source over time)** — let caregivers thumbs-up / thumbs-down translations. High-agreement pairs get promoted into the canonical glossary. This compounds over months and becomes our moat.
+
+Adding 500 MeSpEn-sourced pairs is easy and probably a 10% quality win. The three items above are probably 30–50% each. Prioritize accordingly.
+
+---
+
+## open questions (for user)
+
+All original questions resolved 2026-04-24:
+
+1. ~~Was offline-capable a core goal?~~ → **Out of POC, in for main product.** WASM pipeline is deferred.
+2. ~~Back-translation confidence now or post-POC?~~ → **Now, in POC.** Implementation: async, separate model.
+3. ~~Glossary size — 400 or 1000?~~ → **~1000 pairs.** 93 existing + ~900 from MeSpEn filtered to eldercare.
+4. ~~GPL-3 legal check — blocker?~~ → **Not a blocker.** Assumed OK while lawyer reviews; constrained to server-side-only usage pattern for safety.
+
+New open questions:
+
+- At what point do we measure translation quality end-to-end? (We're piling up quality mechanisms — glossary, back-translation, validators — but no telemetry yet to tell us which ones are actually helping.)
+- Is the async back-translation UI acceptable (translation shown, confidence badge updates 300–500ms later), or do users need confidence before seeing anything?
+
+---
+
+## how to update this doc
+
+- **Add a new entry to the decision log** any time STT, TTS, translation engine, glossary source, confidence approach, or payment provider changes.
+- **Date every entry.** Dates are how we detect "wait, when did we swap that?"
+- **Reasons must be real.** "We changed it" is not a reason. "We changed X because Y happened" is.
+- **Move rejected options into the past-rejected list** so we don't re-evaluate them in a future session.
+- **Update the current-state table at the top** whenever a layer changes.

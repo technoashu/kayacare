@@ -1,0 +1,25 @@
+# macOS
+.DS_Store
+
+# Secrets + local env
+.env
+.env.*
+
+# Vercel CLI state
+.vercel/
+
+# Dependencies (future-proof)
+node_modules/
+
+# Handbook installer backups
+handbook.backup-*
+
+# Claude Code local state
+.claude/
+.agents/
+
+# Editor cruft
+*.swp
+*.swo
+.idea/
+.vscode/
