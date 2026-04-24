@@ -208,9 +208,38 @@
     margin-bottom: 8px;
     font-weight: 500;
   }
+  .mic-btn {
+    display: flex; align-items: center; justify-content: center;
+    gap: 10px;
+    width: 100%;
+    padding: 14px;
+    margin-bottom: 10px;
+    background: var(--sage);
+    color: var(--bg-card);
+    border: 1px solid var(--sage-deep);
+    border-radius: 14px;
+    font-family: var(--jakarta);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.12s;
+  }
+  .mic-btn:hover:not(:disabled) { background: var(--sage-deep); transform: translateY(-1px); }
+  .mic-btn:disabled { opacity: 0.6; cursor: wait; transform: none; }
+  .mic-btn svg { width: 20px; height: 20px; }
+  .mic-btn[data-state="recording"] {
+    background: var(--coral); border-color: var(--coral-deep);
+    animation: mic-pulse 1.4s ease-out infinite;
+  }
+  @keyframes mic-pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(232,145,121,0.55); }
+    70%  { box-shadow: 0 0 0 12px rgba(232,145,121,0); }
+    100% { box-shadow: 0 0 0 0 rgba(232,145,121,0); }
+  }
+
   textarea.guess {
     width: 100%;
-    min-height: 80px;
+    min-height: 72px;
     padding: 13px 15px;
     background: var(--bg-page);
     border: 1px solid var(--line-strong);
@@ -377,9 +406,9 @@
   </div>
 
   <div class="score-strip">
-    <span><strong>Today:</strong> 0</span>
+    <span><strong>Today:</strong> <span id="scoreToday">0</span></span>
     <span class="dot-sep">·</span>
-    <span><strong>Lifetime:</strong> 0</span>
+    <span><strong>Lifetime:</strong> <span id="scoreLifetime">0</span></span>
   </div>
 
   <h1>Your practice <em>ground</em>.</h1>
@@ -399,8 +428,12 @@
           </svg>
           <span id="hearLabel">Hear it</span>
         </button>
-        <div class="answer-label">Listen, then tell Kaya what it means</div>
-        <textarea class="guess" id="guessEl" placeholder="Type your best guess in English."></textarea>
+        <div class="answer-label">Listen, then tell Kaya what it means — speak or type.</div>
+        <button type="button" class="mic-btn" id="micBtn" data-state="idle" aria-label="Speak your answer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          <span id="micLabel">Tap to speak</span>
+        </button>
+        <textarea class="guess" id="guessEl" placeholder="…or type your guess in English."></textarea>
         <button type="button" class="submit-btn" id="submitBtn">Check my answer</button>
         <button type="button" class="skip-link" id="skipBtn">Skip card</button>
       </section>
@@ -497,15 +530,24 @@ document.getElementById('signOutBtn')?.addEventListener('click', async () => {
 // POC cards
 // ============================================================
 const POC_CARDS = [
-  { id: 'h1', category: 'Handover',
+  { id: 'h1', category: 'Handover',   difficulty: 'easy',
     de: 'Frau Schmidt hatte heute Nacht starke Schmerzen und konnte nicht schlafen.',
     en: 'Mrs. Schmidt had severe pain last night and could not sleep.' },
-  { id: 'h2', category: 'Symptoms',
+  { id: 'h2', category: 'Symptoms',   difficulty: 'medium',
     de: 'Der Patient klagt über Atemnot und leichten Schwindel beim Aufstehen.',
     en: 'The patient complains of shortness of breath and mild dizziness when standing up.' },
-  { id: 'h3', category: 'Medication',
+  { id: 'h3', category: 'Medication', difficulty: 'medium',
     de: 'Bitte geben Sie ihm die Tabletten zweimal täglich nach den Mahlzeiten.',
     en: 'Please give him the tablets twice a day after meals.' },
+  { id: 'h4', category: 'Wound care', difficulty: 'hard',
+    de: 'Herr Müller hat seit gestern Abend eine Wundliegestelle am Steißbein — bitte dokumentieren.',
+    en: 'Mr. Müller has had a pressure sore on his tailbone since last night — please document it.' },
+  { id: 'h5', category: 'Behaviour',  difficulty: 'hard',
+    de: 'Die Bewohnerin ist heute Morgen desorientiert und verweigert das Frühstück.',
+    en: 'The resident is disoriented this morning and is refusing breakfast.' },
+  { id: 'h6', category: 'Emergency',  difficulty: 'hard',
+    de: 'Notarzt wurde gerufen wegen Verdacht auf Schlaganfall — rechtsseitige Schwäche und verwaschene Sprache.',
+    en: 'An emergency doctor was called for suspected stroke — right-side weakness and slurred speech.' },
 ];
 
 const VERDICT_COPY = {
@@ -544,6 +586,28 @@ const nextBtn     = document.getElementById('nextBtn');
 // ============================================================
 let idx = 0;
 let isFlipped = false;
+
+// In-memory score accumulator. POC only — no DB persistence yet.
+// "Today" and "Lifetime" show the same number here because without DB,
+// there's no way to tell sessions apart. Real numbers land with the
+// public.practice_attempts migration when we scale out of POC.
+let scoreTotal = 0;
+const scoreTodayEl    = document.getElementById('scoreToday');
+const scoreLifetimeEl = document.getElementById('scoreLifetime');
+function bumpScore(n) {
+  scoreTotal += Math.max(0, n || 0);
+  if (scoreTodayEl)    scoreTodayEl.textContent    = scoreTotal;
+  if (scoreLifetimeEl) scoreLifetimeEl.textContent = scoreTotal;
+}
+
+// Mic / recording state
+const micBtn    = document.getElementById('micBtn');
+const micLabel  = document.getElementById('micLabel');
+let mediaStream   = null;
+let mediaRecorder = null;
+let audioChunks   = [];
+let audioMime     = 'audio/webm';
+let isRecording   = false;
 
 // ============================================================
 // TTS — server-first with Web Speech fallback (mirrors translator speak())
@@ -750,9 +814,94 @@ async function onSubmit() {
     data = { score: null, verdict: 'unscored', got: [], missed: [], tip_extra: "Couldn't reach the scorer — check your connection." };
   }
 
+  // Bump scorecard — only on real scores, not on the "unscored" fallback.
+  if (typeof data.score === 'number' && data.score >= 0) {
+    bumpScore(data.score);
+  }
+
   renderBack(card, data);
   flipToBack();
 }
+
+// ============================================================
+// Mic — record → POST /api/transcribe → fill textarea
+// ============================================================
+async function startRecording() {
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const options = {};
+    if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.('audio/webm;codecs=opus')) {
+      options.mimeType = 'audio/webm;codecs=opus';
+    } else if (MediaRecorder?.isTypeSupported?.('audio/mp4')) {
+      options.mimeType = 'audio/mp4';
+    }
+    mediaRecorder = new MediaRecorder(mediaStream, options);
+    audioChunks = [];
+    audioMime = mediaRecorder.mimeType || 'audio/webm';
+    mediaRecorder.ondataavailable = (e) => { if (e.data.size) audioChunks.push(e.data); };
+    mediaRecorder.onstop = transcribeAudio;
+    mediaRecorder.start();
+    isRecording = true;
+    micBtn.dataset.state = 'recording';
+    micLabel.textContent = '● Recording — tap to stop';
+  } catch (err) {
+    micBtn.dataset.state = 'idle';
+    micLabel.textContent = 'Tap to speak';
+    const msg = err?.name === 'NotAllowedError'
+      ? 'Microphone blocked. Allow mic access in your browser settings.'
+      : 'Could not start recording.';
+    guessEl.placeholder = msg + ' Or type your guess.';
+  }
+}
+
+function stopRecording() {
+  if (!isRecording) return;
+  isRecording = false;
+  try { mediaRecorder.stop(); } catch {}
+  mediaStream?.getTracks().forEach(t => t.stop());
+  micBtn.dataset.state = 'transcribing';
+  micLabel.textContent = 'Transcribing…';
+  micBtn.disabled = true;
+}
+
+async function transcribeAudio() {
+  try {
+    if (!audioChunks.length) {
+      resetMic();
+      return;
+    }
+    const blob = new Blob(audioChunks, { type: audioMime });
+    const res = await fetch('/api/transcribe', {
+      method: 'POST',
+      headers: { 'content-type': blob.type || 'audio/webm' },
+      body: blob,
+    });
+    const data = await res.json().catch(() => ({}));
+    const text = (data?.text || '').trim();
+    if (text) {
+      // Put the transcribed text into the textarea — user can edit or submit.
+      guessEl.value = text;
+      guessEl.focus();
+    } else {
+      guessEl.placeholder = "Couldn't hear that clearly. Try again or type instead.";
+    }
+  } catch {
+    guessEl.placeholder = "Couldn't reach the transcriber. Type instead.";
+  } finally {
+    resetMic();
+  }
+}
+
+function resetMic() {
+  micBtn.dataset.state = 'idle';
+  micLabel.textContent = 'Tap to speak';
+  micBtn.disabled = false;
+}
+
+micBtn?.addEventListener('click', () => {
+  if (isRecording) stopRecording();
+  else startRecording();
+});
 
 // ============================================================
 // Next / Start over
