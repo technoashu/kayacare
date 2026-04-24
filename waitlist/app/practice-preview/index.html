@@ -326,18 +326,24 @@
   }
 
   .meaning {
-    padding: 10px 12px;
+    padding: 14px 16px;
     background: var(--bg-alt);
+    border-left: 3px solid var(--sage);
     border-radius: 10px;
-    margin-bottom: 12px;
-    font-size: 14px;
+    margin-bottom: 14px;
   }
   .meaning .label {
     font-size: 11px; color: var(--ink-mute);
-    letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700;
-    display: block; margin-bottom: 4px;
+    letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700;
+    display: block; margin-bottom: 6px;
   }
-  .meaning .text { color: var(--ink); font-weight: 500; }
+  .meaning .text {
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 16.5px;
+    line-height: 1.45;
+    display: block;
+  }
 
   .pill-row { margin-bottom: 10px; }
   .pill-row .row-label {
@@ -441,7 +447,7 @@
       <!-- BACK -->
       <section class="face face--back verdict-partial" id="faceBack" aria-hidden="true">
         <div class="score-tile">
-          <div class="score-number" id="scoreNumber">— <span class="of">/ 100</span></div>
+          <div class="score-number" id="scoreNumber">— <span class="of">/ 10</span></div>
           <div class="verdict-copy" id="verdictCopy">—</div>
         </div>
         <div class="meaning">
@@ -587,17 +593,50 @@ const nextBtn     = document.getElementById('nextBtn');
 let idx = 0;
 let isFlipped = false;
 
-// In-memory score accumulator. POC only — no DB persistence yet.
-// "Today" and "Lifetime" show the same number here because without DB,
-// there's no way to tell sessions apart. Real numbers land with the
-// public.practice_attempts migration when we scale out of POC.
-let scoreTotal = 0;
+// Score accumulator — POC, device-local via localStorage.
+// - "Today" resets at local midnight (detected by date string change).
+// - "Lifetime" persists across reloads until the user clears localStorage.
+// Both are displayed on the /10 scale to match the per-card score tile.
+// Real server-persisted numbers land with the public.practice_attempts
+// migration when we scale out of POC.
+const SCORE_KEY = 'kaya.practice.scores.v1';
 const scoreTodayEl    = document.getElementById('scoreToday');
 const scoreLifetimeEl = document.getElementById('scoreLifetime');
-function bumpScore(n) {
-  scoreTotal += Math.max(0, n || 0);
-  if (scoreTodayEl)    scoreTodayEl.textContent    = scoreTotal;
-  if (scoreLifetimeEl) scoreLifetimeEl.textContent = scoreTotal;
+
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function loadScores() {
+  try {
+    const raw = localStorage.getItem(SCORE_KEY);
+    const s = raw ? JSON.parse(raw) : null;
+    if (!s || typeof s !== 'object') return { today: 0, lifetime: 0, todayDate: todayKey() };
+    // Roll today over if date changed
+    if (s.todayDate !== todayKey()) s.today = 0;
+    return { today: s.today || 0, lifetime: s.lifetime || 0, todayDate: todayKey() };
+  } catch {
+    return { today: 0, lifetime: 0, todayDate: todayKey() };
+  }
+}
+function saveScores(s) {
+  try { localStorage.setItem(SCORE_KEY, JSON.stringify(s)); } catch {}
+}
+let scores = loadScores();
+function renderScoreStrip() {
+  if (scoreTodayEl)    scoreTodayEl.textContent    = scores.today;
+  if (scoreLifetimeEl) scoreLifetimeEl.textContent = scores.lifetime;
+}
+renderScoreStrip();
+
+function bumpScore(rawScore100) {
+  // Convert 0-100 server score to 0-10 display and accumulate.
+  const displayScore = Math.max(0, Math.round((rawScore100 || 0) / 10));
+  scores.today    += displayScore;
+  scores.lifetime += displayScore;
+  scores.todayDate = todayKey();
+  saveScores(scores);
+  renderScoreStrip();
 }
 
 // Mic / recording state
@@ -734,9 +773,11 @@ function renderBack(card, data) {
   faceBack.classList.add(`verdict-${verdict}`);
 
   if (data.score != null) {
-    scoreNumber.innerHTML = `${data.score} <span class="of">/ 100</span>`;
+    // /10 display scale — server returns 0-100, we round to 0-10 for readability.
+    const displayScore = Math.round(data.score / 10);
+    scoreNumber.innerHTML = `${displayScore} <span class="of">/ 10</span>`;
   } else {
-    scoreNumber.innerHTML = `— <span class="of">/ 100</span>`;
+    scoreNumber.innerHTML = `— <span class="of">/ 10</span>`;
   }
   verdictCopy.textContent = VERDICT_COPY[verdict];
   meaningText.textContent = card.en;
