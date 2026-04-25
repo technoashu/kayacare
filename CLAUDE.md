@@ -88,6 +88,10 @@ These rules are codified after we kept finding the same class of basic UX bugs (
 
 **8. Acknowledge user feedback explicitly.** When a user submits feedback (thumbs-down + correction, contact form, etc.), the ack should make it clear *the input is heard and used* — not just "Thanks." Wording: *"Thanks — we use this to improve every translation"* beats *"Thanks"* by an order of magnitude on perceived care.
 
+**9. Sections own distinct claims; numbers are single-source.** Marketing/positioning content drift is the most common content-rot bug — two sections evolve separately, both end up claiming the product has X, the same metric appears with two different numbers. Two rules to prevent it:
+- (a) **Each section has a one-line role declaration** (e.g., *Why = comparative positioning vs. alternatives*; *Features = concrete capabilities you'll touch*; *How = workflow*). Adding a new section requires writing the role first and confirming no existing section already plays it. If the new section's role overlaps, consolidate before shipping.
+- (b) **Numbers and concrete claims (term counts, feature counts, "X+" thresholds, retention windows) resolve to one canonical value across the entire site.** Term-count drift like *"1,000+ here vs. 2,000+ there"* is silent trust erosion — a careful reader notices, an LLM doesn't auto-catch it. When the canonical value changes, grep + update everywhere in the same change.
+
 ## after shipping
 
 `learnings.md` at repo root. **Process failures first** — what did we do first vs. what should we have done first. Not a changelog. Cross-project learnings go in central memory.
