@@ -150,7 +150,7 @@ Three patterns in use:
 - **Purpose:** UI emitter events — landing, onboarding, language picker, pricing, consent. Powers GTM funnel + silent-demand signals (`coming-soon` language taps, pricing-no-checkout cohort, consent abandonment).
 - **Auth:** optional Bearer.
 - **Request body:** `{ event_type: enum, payload?: jsonb, anon_session_id: uuid }`
-- **Allowed `event_type`s:** `landing_visited`, `onboarding_viewed`, `onboarding_completed`, `onboarding_skipped`, `language_picker_opened`, `language_picker_tapped`, `pricing_viewed`, `consent_started`, `consent_submitted`.
+- **Allowed `event_type`s:** `landing_visited`, `onboarding_viewed`, `onboarding_completed`, `onboarding_skipped`, `language_picker_opened`, `language_picker_tapped`, `pricing_viewed`, `consent_started`, `consent_submitted`, `session_started` (payload `{ resumed: bool }` — true if consent flow was opened from a dashboard resume tile, false for fresh patients), `patient_switch` (fires when a resume tile is tapped while another session is already active; the active session is auto-closed before navigation).
 - **Response:** `202` (always — best-effort). Insert capped at 500ms via `Promise.race` per gotcha #18.
 - **Errors:** silently logged to `event_insert_errors`; client always sees 202.
 - **Called from:** inline `<script>` in `index.html` (landing) + `pricing.html`, plus `/app/onboarding/`, `/app/consent/`, `/app/translator/` (language picker).

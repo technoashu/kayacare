@@ -135,6 +135,85 @@ The engineering-process rulebook (full text now in `./CLAUDE.md`) says *"researc
 
 ---
 
+## 2026-04-26 (continued) — UX sweep + pricing/practice/dashboard fixes
+
+Hours after the telemetry-pipeline ship, founder ran a UX audit across the live product (landing + pricing + dashboard + practice + consent + signup). Caught 8+ basic-UX misses I should have caught myself. This retro is mostly about the **pattern of misses**, not the individual fixes.
+
+### 1. Visual decoration as a crutch for prose I wasn't confident in
+- **What we did first:** kept reaching for visual elements when copy felt thin — B1→B2 callout banner in hero, sticky €5 founding banner on dashboard, term-chips floating below the "Medical vocabulary" Why card.
+- **What we should have done first:** *if the prose feels weak, the fix is to trust it or rewrite it — never decorate around it.* Tells that decoration is a crutch: (a) doesn't translate/click/explain, (b) breaks consistency with siblings (1 card has chips, 3 don't), (c) can't articulate what it conveys beyond the prose.
+- **Cost:** 3 user roundtrips to revert each one + permanent rule #10 in `CLAUDE.md` to lock the pattern.
+- **Pattern:** reaching for visual filler is the wrong instinct in 100% of cases observed this session.
+
+### 2. Codified rules don't apply themselves — I have to apply them to my *next* ship
+- **What we did first:** codified UX hygiene rule #6 (*pre-flight self-walkthrough for any /app/\* page*). In the same session, shipped landing changes that failed a sibling rule (nav-vs-content alignment — clicking "For hospitals" jumped past "FAQ" because the nav order didn't match page order).
+- **What we should have done first:** treated rule #6 as *self-applying* — every codified rule must run against the very next thing I ship, including across page-boundaries the rule's text doesn't literally enumerate.
+- **Cost:** founder had to point out *"are the headers of the webpage aligned to the content of the homepage?"* — basic UI/UX I should have caught. Net: extended rule #6 to all user-facing pages + added meta-clause "self-applying".
+- **Pattern:** codification is necessary but not sufficient. The user catching what I should have caught is a process bug. Now in central memory as a core principle.
+
+### 3. Confused "what gets rubric points" with "what makes the product better"
+- **What we did first:** when ranking top-5 rubric moves, proposed surfacing the B1→B2 policy change *in the hero*. Logic: rubric L5 says *"visible in the product"*, hero is highest-eyeball surface. Founder shipped on my recommendation.
+- **What we should have done first:** run a *user-vs-judge filter* — the hero is for a caregiver who came to translate German, not for a rubric judge looking for L5 evidence. Telling the user about the market they're already in is submission-bait, not user-bait.
+- **Cost:** founder caught it: *"i was optimizing for rubric points, not for the hero."* Reverted.
+- **Pattern:** when a rubric-driven move requires user-facing content changes, the user-vs-judge filter is non-optional. Now UX hygiene rule #5.
+
+### 4. "Default is simple" — over-engineered the patient-resume scope
+- **What we did first:** v1 of `PATIENT-DASHBOARD-SCOPING.md` proposed stable per-patient UUIDs (to handle hypothetical same-initials collisions) and a 2-hour "soft-resume" window (to skip full consent on continuous shifts).
+- **What we should have done first:** simplest design that solves the *actual* problem — initials as the join key (no UUID), consent always fresh per GDPR Art 9 (no time-windows), metadata persists perpetually until "Clear history" (no expiry). Founder: *"a simple product solving real problems always will win the market in the long run."*
+- **Cost:** v1 doc drafted, founder pushback simplified to v2. Net: 3 build slices collapse to 1 (~2h scope), single-metric POC, two locked decisions instead of five.
+- **Pattern:** complexity is added in response to *observed* problems, never pre-emptively. Now in central memory as a principle.
+
+### 5. Section content drift — same value prop in two places, term counts misaligned
+- **What we did first:** "On the shift floor" features section and "Why Kaya" section both listed medical-vocabulary and privacy as differentiators. Plus a quiet bug: Why said "1,000+ terms", Features said "2,000+ care-specific terms" — same metric, two different numbers.
+- **What we should have done first:** each section gets a one-line role declaration (e.g. *Why = comparative positioning*, *Features = concrete capabilities*); numbers and concrete claims resolve to ONE canonical value across the site.
+- **Cost:** founder caught the redundancy + the term-count drift. Two cards removed from Features; canonical "1,000+" used everywhere. Now UX hygiene rule #9.
+- **Pattern:** content drift between sections happens silently as features evolve. Without a per-section role declaration, sections converge on the same claims and quietly contradict each other on numbers.
+
+### 6. Inconsistent layout drift across signed-in pages
+- **What we did first:** translator had back-to-dashboard in a `mode-nav` block under the topbar; practice had it in a footer-note at the bottom. Two patterns for the same affordance.
+- **What we should have done first:** one placement for back-to-dashboard, codified. Picked translator's pattern (mode-nav under topbar) and applied to practice in the same change.
+- **Cost:** founder caught the inconsistency directly. Now UX hygiene rule #2.
+- **Pattern:** when the same affordance lives in different places across sibling pages, it's drift. Codify the placement once.
+
+### 7. Alarming `alert()` popup on a routine event
+- **What we did first:** end-of-session showed a JS `alert()` saying *"Session ended. N translations recorded on this device."*
+- **What we should have done first:** modal alerts are for **blocking errors only**. Routine state transitions (session ended, item saved) get inline state changes — banner re-render, toast, button state flip. *"Translations recorded on this device"* alarmed users who heard "recorded" as "transmitted" — even though it was localStorage-only. Language matters.
+- **Cost:** founder: *"it may just alarm the users — again why was it added."* Removed. UX hygiene rule #4.
+- **Pattern:** what feels like "confirming feedback" to the developer can read as "something concerning happened" to the user.
+
+### 8. Practice scoring too lenient on missed concrete facts
+- **What we did first:** generic LLM rubric — "be generous on wording, strict on missed clinical content." Result: a learner who wrote *"the patient fell"* for the reference *"Mr Schmidt fell this morning"* (missing both the patient name AND the time) scored 9/10.
+- **What we should have done first:** rubric must explicitly enumerate *concrete clinical facts* (patient identifiers, times, body parts, dosages, severity qualifiers, condition specifics, action specifics) and downgrade for each one missed. In care, a missed name or time is a clinical risk, not a stylistic detail.
+- **Cost:** founder: *"the user got two parts wrong still got a 9/10 — doesn't seem to be the right scoring mechanics."* Tightened `SCORING_SYSTEM_PROMPT` with explicit fact enumeration + worked example.
+- **Pattern:** generic scoring rubrics are too forgiving for clinical contexts. The domain dictates the strictness.
+
+### 9. Stale copy referring to removed fields
+- **What we did first:** consent page's "What we store" disclaimer mentioned *"your name (if you entered one)"* but the consent form has no name field (caregiver name is captured during onboarding, not consent).
+- **What we should have done first:** when removing a form field, grep for prior copy referencing it. Update or strip in the same change. UX hygiene rule #3.
+- **Pattern:** features evolve faster than copy. Stale text accumulates silently. Pre-merge stale-copy audit is the structural fix.
+
+### 10. Basic UX-grid layout — dedup left empty cells
+- **What we did first:** dedup pass earlier in the session removed 2 cards from "On the shift floor" (redundant with Why-Kaya). Result: 4 cards in a 3-col grid → 2 empty cells in the second row. Visually broken.
+- **What we should have done first:** when removing items from a grid, verify the remaining count fits the grid template cleanly. Otherwise change the grid (3-col → 2-col) or backfill with relevant content.
+- **Cost:** founder: *"missing tiles — basic UX level miss not expected and here if at all there was something important it was that it is loaded with german dialects info."* Rebuilt to 6 cards (2x3).
+- **Pattern:** dedup operations need a grid-fit check post-edit. Covered by UX hygiene rule #6 (pre-flight self-walkthrough) once it's truly self-applying.
+
+---
+
+## cross-project patterns to propagate (update)
+
+This session reinforces and adds to the principle set:
+
+1. **Decoration is never the answer** — when prose feels weak, fix the prose, not the visual layer. (UX hygiene rule #10 in `CLAUDE.md`; reinforces "long-term product experience trumps short-term wins" in central memory.)
+2. **Codified rules apply to the very next ship** — not just future ones. Failing your own freshly-codified rule is a process bug. (New core principle in central memory.)
+3. **Default is simple; complexity is earned by observed problems** — not by hypothetical ones. UUIDs, time-windows, retention policies, soft-confirmations all need a real-world failure case before they earn a place. (New core principle: "Simple solutions to real problems beat complex ones long-run.")
+4. **User-vs-judge filter on every user-facing change** — rubric/conversion/signup-shaped moves that hurt how the product feels are net-negative even when they look like + on a scoreboard. (UX hygiene rule #5; central memory: "Long-term product experience trumps short-term wins.")
+5. **The user catching what you should have caught is a process bug** — extend rules to cover the surfaces they'd naturally apply to, even if the rule's text only enumerates a subset.
+
+These five layered guards target the same failure: shipping work that compounds trust, not work that scores high in the short term. Now baked into `CLAUDE.md` (project) UX hygiene rules and `feedback_engineering_process.md` (central memory).
+
+---
+
 ## 2026-04-26 — founder-report telemetry pipeline (commit 76a32df)
 
 22 files: `translation_events` + `ui_events` tables, `/api/telemetry` + `/api/ui-event`, anon-session cookie, derived views (`user_lifecycle_state`, `voice_meter_warm`, `should_have_paid`), `pipeline_health` heartbeat, `event_insert_errors` capture. Preview deploy, end-to-end smoke green.

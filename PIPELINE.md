@@ -26,6 +26,30 @@
 
 ## decision log (reverse chronological — append on top)
 
+### 2026-04-26 (continued) — UX sweep + patient resume tiles + pricing on home
+
+Same-day follow-up sweep across the live product after founder UX audit. 8+ fixes shipped in 5 commits.
+
+**Patient resume tiles (POC slice).** Dashboard's past-sessions list became clickable resume tiles. Clicking auto-closes any active session (per "just close" decision — no confirm modal at POC) and opens `/app/consent/` pre-filled (initials/lang/gender via URL params). Consent toggle stays empty per GDPR Art 9. Drops switch flow from 5 taps + form to ~3 taps + verify. New `session_started` + `patient_switch` events on `ui_event_type` enum (migration `2026-04-26-06-add-resume-event-types.sql`). POC validation criterion: ratio of `session_started` events with `resumed=true` ≥30% over 1 week / 50 starts. Scope locked in `PATIENT-DASHBOARD-SCOPING.md` (v2 — simplified after founder pushback dropped UUID + 2h window).
+
+**Pricing now lives on the home page.** New `#pricing` section between `#caregivers` and trust strip with full Free vs. Founding Member comparison. `/pricing.html` remains the Paddle-checkout surface; the "Become a founding member" CTA on home links there. Future monthly price corrected to **€29/month** (was €9 — single-source: `pricing.html` lede + scarcity copy + home #pricing + PROJECT.md). Founding card sub trimmed from 3 sentences to 1; features list rewritten to honest free-vs-paid distinction (dropped patient-workspace + offline-mode coming claims that overlapped with already-shipped free features).
+
+**Voice meter "lifetime" (was "this month").** Founder: trial users get 30 minutes total free, not per-month. Copy on dashboard + translator now says "30 free voice minutes (lifetime)". Accumulator never reset, so this matches reality.
+
+**Practice card source-phrase + scoring tightening.** Back face now shows the original German ("You heard" block) above score + meaning. `flip-card min-height` 420 → 560 so Next button doesn't overlap card edge. Scoring rubric (`api/_lib/engines.js` `SCORING_SYSTEM_PROMPT`) tightened — concrete clinical facts (patient identifiers, times, body parts, dosages, severity qualifiers, condition specifics, action specifics) explicitly enumerated as downgrade triggers. Worked example baked into the prompt: missing patient name + time = 50–69 (partial), not 90+.
+
+**Landing UX consolidation.** Hero B1→B2 callout reverted (rubric-bait, not user-bait — same failure pattern as the shipped-then-reverted dashboard founding banner). Term-chips removed from "Medical vocabulary" Why card (decorative crutch — broke consistency with sibling cards). Features grid rebuilt from 4 cards in a 3-col layout (2 empty cells, basic UX miss) to 6 capability-oriented cards in a 2x3 grid: Medical glossary, Dialect-aware, Confidence on every output, Your language, Sub-second, Vocabulary you keep. Nav order corrected — FAQ now before For hospitals (matches page flow, fixes click-flow confusion). Pricing added to nav between Practice and FAQ.
+
+**App + consent cleanup.** Translator footer "Back to kayacare.app" exit-link removed (same dead UX as dashboard, eldercare gate era). Practice page back-to-dashboard moved from footer to a `mode-nav` block under topbar (matches translator pattern). Consent page stripped stale "your name (if you entered one)" copy (form has no name field). Translator end-session `alert()` popup removed (alarming "translations recorded on this device" language for routine local state). Translator thumbs-down ack expanded from "Thanks" to "Thanks — we use this to improve every translation."
+
+**Footer simplification.** Single email in Company column (`hello@kayacare.app`); `partner@` stays as a working alias used by partner section CTA + B2B FAQ. Refund policy moved up in Legal column (was last). Plus added `#pricing` to footer Product col + nav header.
+
+**10 UX hygiene rules now in `CLAUDE.md` (project).** Each tied to a real bug shipped this session: (1) no exit-links in `/app/*` footers, (2) header back-link consistency via mode-nav, (3) stale-copy audit when features change, (4) no alert() for normal events, (5) user-vs-judge filter, (6) pre-flight self-walkthrough on ALL user-facing pages — self-applying clause added, (7) domain-confidence at every entry point, (8) acknowledge user feedback explicitly, (9) sections own distinct claims + numbers single-source, (10) decoration must serve a function or be cut.
+
+**Central memory now has 4 core principles:** solve structurally · long-term product experience trumps short-term wins · simple solutions to real problems beat complex ones long-run · apply codified rules to your own next ship.
+
+**Lessons retro:** see `learnings.md` for full session retrospective — 10 process failures captured with what-we-did-first / should-have-done-first / cost / pattern formatting.
+
 ### 2026-04-26 — telemetry pipeline (founder report)
 
 Built the founder-report telemetry layer. Three event categories, four derived views, one heartbeat view. Backs a 5-headline + 5-key-signal + browseable-bottom daily report. Spec lived in `TELEMETRY-SCOPING.md` (now archived under `archive/`); live state in `TELEMETRY.md` §6/§7/§8.

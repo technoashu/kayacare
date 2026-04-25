@@ -2,7 +2,7 @@
 
 > **Read this first in every session.** Update it when we ship a milestone or change scope.
 > If something here disagrees with the code, the code wins — fix this doc.
-> Last updated: 2026-04-26 (telemetry pipeline shipped + GTM next)
+> Last updated: 2026-04-26 (telemetry pipeline + UX sweep + patient resume tiles + pricing on home + GTM next)
 
 ---
 
@@ -85,6 +85,14 @@ As of 2026-04-25 evening, Kaya is **live at https://kayacare.app with real paid 
 - Signin page shows **"already signed in"** card (continue / switch account) instead of silently redirecting to `/app/`
 - Email aliases live on Cloudflare Email Routing: `hello@`, `partner@`, `legal@kayacare.app` → forward to `ashish.an.verma@gmail.com`
 - **Telemetry pipeline shipped (2026-04-26)** — `translation_events` + `ui_events` tables, `/api/telemetry` + `/api/ui-event` endpoints, `kaya_anon_session_id` cookie issued on landing, thumbs UI on translator featured card with optional inline correction, derived views (`user_lifecycle_state`, `voice_meter_warm`, `should_have_paid`), `pipeline_health` heartbeat, `event_insert_errors` capture. Confidence honesty enum (`pending` / `unavailable` / `deferred`) live. Cascade-fail emits `translation_failed` so trust-gap doesn't lie about reliability. Backs the founder report (5 headlines + 5 key signals + browseable bottom). Build brief archived at `archive/TELEMETRY-SCOPING-2026-04-26.md`; live state in `TELEMETRY.md` §6/§7/§8; operational queries in `waitlist/supabase/monitoring.sql`. Production smoke (commit 76a32df) verified end-to-end on `kayacare.app`.
+- **UX sweep + patient resume tiles + pricing on home (2026-04-26 continued)** — Same-day follow-up sweep responding to founder UX audit (8+ items across 3 rounds of screenshots).
+  - Patient resume tiles on dashboard — last-3-patients deduped by initials, click auto-closes active session and opens consent pre-filled (initials/lang/gender via URL params, consent toggle stays empty per GDPR Art 9). Drops switch flow from 5 taps + form to ~3 taps + verify. POC validation: ratio of `session_started` events with `resumed=true` ≥30% over 1 week / 50 starts. Migration `2026-04-26-06-add-resume-event-types.sql` adds `session_started` + `patient_switch` to `ui_event_type` enum (apply to Supabase before telemetry rows land cleanly). Scope in `PATIENT-DASHBOARD-SCOPING.md`.
+  - Pricing now lives on the home page (`#pricing` section, between `#caregivers` and the trust strip) — full Free vs. Founding Member comparison so customer doesn't navigate away. `/pricing.html` remains the Paddle-checkout surface; "Become a founding member" CTA on home links there. Future monthly price set to **€29/month** (was €9/month — corrected). Founding plan card and free plan card show honest free-vs-paid distinction.
+  - Voice meter copy fixed: "30 free voice minutes (lifetime)" — was "this month" but the accumulator never reset. Founder direction: trial users get 30 minutes total free, not per-month.
+  - Practice card: original German phrase now visible on the back face ("You heard" block) so the answer-card stays connected to the prompt. `flip-card min-height` 420 → 560 so the Next button doesn't overlap the card edge. Scoring rubric (`api/_lib/engines.js`) tightened — concrete clinical facts (patient names, times, body parts, dosages, severity qualifiers) explicitly named as downgrade triggers; missing 2+ facts now scores 50–69 (partial), not 90+.
+  - Landing: features grid rebuilt to 6 cards (Medical glossary, Dialect-aware, Confidence on every output, Your language, Sub-second, Vocabulary you keep) — fills the previously-broken 3+1 grid layout. Term-chips removed from Why card (decorative crutch). Nav order corrected (FAQ before For hospitals, matches page flow). Single email in footer (`hello@`); refund policy moved up in Legal column. Hero B1→B2 callout reverted (rubric-bait, not user-bait).
+  - 10 UX hygiene rules now live in `CLAUDE.md` — each tied to a real bug we shipped and caught this session.
+  - Central memory has 4 core principles: solve structurally · long-term experience trumps short-term wins · simple solutions to real problems beat complex ones long-run · apply codified rules to your own next ship.
 
 **what's still open (prioritized):**
 - **GTM distribution push** — see "next up" section at top.
