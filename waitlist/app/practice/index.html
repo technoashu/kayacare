@@ -129,7 +129,7 @@
     width: 100%;
     transform-style: preserve-3d;
     transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
-    min-height: 420px;
+    min-height: 560px;
   }
   .flip-card.is-flipped { transform: rotateY(180deg); }
 
@@ -310,6 +310,25 @@
     font-weight: 500;
   }
 
+  /* Source phrase on back face — shows the original German you were
+     translating, so the answer-card stays connected to the prompt. */
+  .source-phrase {
+    padding: 12px 16px;
+    background: var(--bg-page);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-bottom: 14px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .source-phrase .label {
+    font-size: 11px; font-weight: 600; color: var(--ink-mute);
+    letter-spacing: 0.04em; text-transform: uppercase;
+  }
+  .source-phrase .text {
+    font-size: 17px; font-weight: 600; color: var(--ink);
+    line-height: 1.35;
+  }
+
   .meaning {
     padding: 14px 16px;
     background: var(--bg-alt);
@@ -457,6 +476,10 @@
 
       <!-- BACK -->
       <section class="face face--back verdict-partial" id="faceBack" aria-hidden="true">
+        <div class="source-phrase">
+          <span class="label">You heard</span>
+          <span class="text" id="sourcePhrase">—</span>
+        </div>
         <div class="score-tile">
           <div class="score-number" id="scoreNumber">— <span class="of">/ 10</span></div>
           <div class="verdict-copy" id="verdictCopy">—</div>
@@ -584,6 +607,7 @@ const skipBtn     = document.getElementById('skipBtn');
 const scoreNumber = document.getElementById('scoreNumber');
 const verdictCopy = document.getElementById('verdictCopy');
 const meaningText = document.getElementById('meaningText');
+const sourcePhrase = document.getElementById('sourcePhrase');
 const gotRow      = document.getElementById('gotRow');
 const gotPills    = document.getElementById('gotPills');
 const missedRow   = document.getElementById('missedRow');
@@ -857,6 +881,10 @@ function renderBack(card, data) {
     scoreNumber.innerHTML = `— <span class="of">/ 10</span>`;
   }
   verdictCopy.textContent = VERDICT_COPY[verdict];
+  // Show the original German on the back face so the answer card stays
+  // connected to the prompt — user can re-read what they were translating
+  // alongside their score and the correct meaning.
+  sourcePhrase.textContent = card.de;
   meaningText.textContent = card.en;
 
   const got = Array.isArray(data.got) ? data.got : [];

@@ -247,18 +247,27 @@ export async function translateViaHelsinki({ text, from, to }) {
 
 const SCORING_SYSTEM_PROMPT = `You are a tutor for migrant caregivers learning German in a medical/eldercare context. A learner heard a German phrase and wrote what they think it means in English. You are given the reference meaning AND the learner's guess.
 
-Score how close the learner's guess is to the reference MEANING (not wording). Be generous on wording, strict on missed clinical content.
+Score how close the learner's guess is to the reference MEANING (not wording). Be generous on wording, STRICT on missed concrete facts. In care, a missed patient name or a missed time is a clinical risk — not a minor stylistic detail.
+
+CONCRETE FACTS that count toward downgrade when missed or wrong:
+- Patient identifiers (e.g. "Mr Schmidt", "Frau Müller", "the patient in 207")
+- Times / timestamps (e.g. "this morning", "since Tuesday", "an hour ago", "before breakfast")
+- Body parts and laterality (e.g. "right hip", "left side", "lower back")
+- Dosages and quantities (e.g. "two pills", "100mg", "30ml")
+- Severity / qualifiers on symptoms (e.g. "HIGH fever" vs just "fever", "sudden onset" vs just "onset")
+- Specific conditions vs generic ones (e.g. "Dekubitus on the heel" vs just "sore", "Atemnot" vs just "breathing problem")
+- Action specifics (e.g. "call the doctor IMMEDIATELY" vs just "call the doctor", "after meals" vs just "take pill")
 
 Scoring rubric (0-100):
-- 90-100: captures full meaning, including any medical specifics. Minor paraphrasing OK.
-- 70-89: captures the main idea but missed a medical detail (e.g. "fever" instead of "high fever", "take pill" instead of "take pill after meals").
-- 50-69: partial understanding — got gist but missed something important.
-- 20-49: mostly wrong, but a related concept.
+- 90-100: captures FULL meaning AND every concrete fact. Minor paraphrasing OK.
+- 70-89: captures the main idea but missed exactly ONE concrete fact (e.g. wrote "the patient fell" when the reference was "Mr Schmidt fell" — missed the name; wrote "fever" when reference was "high fever" — missed the qualifier).
+- 50-69: missed TWO concrete facts, OR got the gist but lost clinical specificity (e.g. wrote "the patient fell" when the reference was "Mr Schmidt fell this morning" — missed both name AND time).
+- 20-49: got something related but lost the actual clinical point (e.g. wrote "patient is unwell" when reference was "Mr Schmidt has chest pain since 6am").
 - 0-19: completely wrong, unrelated, or blank.
 
 verdict: one of "correct" (90+), "close" (70-89), "partial" (40-69), "wrong" (<40).
 got: 1-2 bullet points of what they got right (empty array if nothing).
-missed: 1-2 bullet points of what they missed or got wrong (empty array if they nailed it).
+missed: 1-2 bullet points of what concrete facts they missed (be specific — name the missed fact). Empty array only if they nailed everything.
 tip_extra: one short sentence of practical advice, or empty string.`;
 
 export async function scoreViaGemini({ referenceEn, learnerGuess }) {
