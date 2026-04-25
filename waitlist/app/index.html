@@ -291,10 +291,6 @@
       <div class="minutes-meter__bar"><div class="minutes-meter__fill" id="mmFill" style="width:0%"></div></div>
       <a id="mmCta" href="/pricing.html" class="minutes-meter__cta" hidden>Upgrade</a>
     </div>
-
-    <p class="footer-note">
-      <a href="/">&larr; Back to kayacare.app</a>
-    </p>
   </div>
 </div>
 
@@ -370,7 +366,7 @@ if (!redirecting) {
   try {
     const { data } = await supabase
       .from('users')
-      .select('onboarded_at, display_name, whitelisted_at, voice_minutes_used')
+      .select('onboarded_at, display_name, voice_minutes_used')
       .eq('auth_user_id', authSession.user.id)
       .maybeSingle();
     profile = data || null;
@@ -397,62 +393,41 @@ if (!redirecting) {
     } catch { /* ignore */ }
   }
 
-  // Gate 3: Whitelist. Fail CLOSED — if the profile fetch failed (null), show
-  // the blocker too. Refreshing re-runs the query; a legitimate whitelisted
-  // user hits the blocker only on a transient network issue and recovers on
-  // reload, which is the correct trade-off for an access-gate.
-  if (!profile || !profile.whitelisted_at) {
-    renderBlocker();
-    document.body.classList.add('ready');
-  } else {
-    // ============================================================
-    // Render dashboard (all gates passed)
-    // ============================================================
-    if (displayName) {
-      const greeting = document.getElementById('greeting');
-      greeting.innerHTML = `Hi, ${escapeHtml(displayName)}<em>.</em>`;
-    }
-
-    document.body.classList.add('ready');
-
-    mountSessionBanner(document.getElementById('sessionBanner'));
-
-    // Whole-card navigation: the <a> already handles click, but keep Enter/Space
-    // accessible even if someone swaps the anchor for a div later.
-    // (No extra JS needed right now — anchors handle everything natively.)
-
-    // ---------- Practice score badge (non-blocking) ----------
-    (async () => {
-      try {
-        const { data, error } = await supabase
-          .from('practice_totals')
-          .select('today_total, lifetime_total')
-          .eq('auth_user_id', authSession.user.id)
-          .maybeSingle();
-        if (error) throw error;
-        // Server stores raw 0–100 sums; practice page displays everything on a
-        // /10 scale to match the per-card score tile. Convert here so the
-        // dashboard badge matches.
-        const rawToday    = Number(data?.today_total    || 0);
-        const rawLifetime = Number(data?.lifetime_total || 0);
-        const today    = Math.max(0, Math.round(rawToday    / 10));
-        const lifetime = Math.max(0, Math.round(rawLifetime / 10));
-        if (today > 0 || lifetime > 0) {
-          const badge = document.getElementById('scoreBadge');
-          badge.textContent = `Today ${today} · Lifetime ${lifetime}`;
-          badge.hidden = false;
-        }
-      } catch (err) {
-        // RLS or missing view — silently skip. Badge stays hidden, page still works.
-        console.warn('[kaya] practice_totals lookup failed', err?.message);
-      }
-    })();
-
-    // ---------- Voice minutes meter ----------
-    // voice_minutes_used came in with the main profile query above (single
-    // round trip). No separate fetch needed.
-    renderMinutesMeter(Number(profile?.voice_minutes_used || 0));
+  // Whitelist gate removed 2026-04-25 — Kaya is openly available post-launch.
+  // Any signed-in + onboarded user lands straight on the dashboard.
+  if (displayName) {
+    const greeting = document.getElementById('greeting');
+    greeting.innerHTML = `Hi, ${escapeHtml(displayName)}<em>.</em>`;
   }
+
+  document.body.classList.add('ready');
+
+  mountSessionBanner(document.getElementById('sessionBanner'));
+
+  // ---------- Practice score badge (non-blocking) ----------
+  (async () => {
+    try {
+      const { data, error } = await supabase
+        .from('practice_totals')
+        .select('today_total, lifetime_total')
+        .eq('auth_user_id', authSession.user.id)
+        .maybeSingle();
+      if (error) throw error;
+      const rawToday    = Number(data?.today_total    || 0);
+      const rawLifetime = Number(data?.lifetime_total || 0);
+      const today    = Math.max(0, Math.round(rawToday    / 10));
+      const lifetime = Math.max(0, Math.round(rawLifetime / 10));
+      if (today > 0 || lifetime > 0) {
+        const badge = document.getElementById('scoreBadge');
+        badge.textContent = `Today ${today} · Lifetime ${lifetime}`;
+        badge.hidden = false;
+      }
+    } catch (err) {
+      console.warn('[kaya] practice_totals lookup failed', err?.message);
+    }
+  })();
+
+  renderMinutesMeter(Number(profile?.voice_minutes_used || 0));
 }
 
 // ============================================================
@@ -471,25 +446,6 @@ function renderMinutesMeter(used) {
   meter.classList.toggle('warn', used >= MAX_FREE_MINUTES * 0.75 && used < MAX_FREE_MINUTES);
   meter.classList.toggle('over', used >= MAX_FREE_MINUTES);
   ctaEl.hidden = used < MAX_FREE_MINUTES;
-}
-
-function renderBlocker() {
-  const main = document.getElementById('main');
-  main.innerHTML = `
-    <h1>You're on the <em>waitlist</em> for Kaya.</h1>
-    <p class="lede">Thanks for signing up — we'll email you the moment your access is ready.</p>
-    <div class="card">
-      <div class="blocker">
-        <h2 tabindex="-1">No action needed from you right now.</h2>
-        <p>We're rolling access out in small waves so we can support each new caregiver properly.</p>
-        <a href="/" class="btn">&larr; Back to kayacare.app</a>
-      </div>
-    </div>
-    <p class="footer-note" style="margin-top:22px;">
-      Signed in as ${escapeHtml(authSession?.user?.email || '')}.
-    </p>`;
-  const heading = main.querySelector('.blocker h2');
-  if (heading) heading.focus();
 }
 
 function escapeHtml(s) {
