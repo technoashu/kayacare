@@ -1,181 +1,171 @@
-# Kaya — patient-as-homepage scoping
+# Kaya — patient-as-homepage scoping (v2 — simplified)
 
 > Scoping doc for elevating patient-session context to the dashboard's primary surface.
 > Pairs with: `PROJECT.md` (master), `POC.md` (scope), `DESIGN.md` (system), `CLAUDE.md` (engineering process).
 > Status: scoping (not yet built).
-> Last updated: 2026-04-26
+> Last updated: 2026-04-26 — **simplified after founder pushback on over-engineering** (UUID + 2h window dropped).
 
 ---
 
 ## why this exists
 
-A caregiver doing a morning round visits 6–10 patients. Today, switching from patient A to patient B in Kaya costs **5 taps + a form**:
+A caregiver doing morning rounds visits 6–10 patients. Today, switching from patient A to patient B in Kaya costs **5 taps + a form**:
 
 1. Tap "End session" on the dashboard banner
-2. Tap "Start a session →" on the inactive banner
+2. Tap "Start a session →"
 3. Land on `/app/consent/`
-4. Fill: patient initials, language, gender (radio), care-context (free text), consent-type radio
+4. Fill: initials, language, gender, care-context note, consent-type radio
 5. Tap "Start session" → return to dashboard → tap "Translate"
 
-For a use case where switching is the dominant flow, this is the wrong unit of work. **Patient context should be the dashboard's primary affordance, not a thin banner above the feature cards.**
+For a use case where **patient-switching is the dominant flow**, this is the wrong unit of work. Patient context should be the dashboard's primary affordance, not a thin banner above the feature cards.
 
-The user articulated it directly (2026-04-26): *"why is that not a feature on the homepage so that the patient can be also easily changed. think like a customer."* The tool should match how rounds actually work.
+User's words (2026-04-26): *"why is that not a feature on the homepage so that the patient can be also easily changed. think like a customer."*
 
 ---
 
-## current state (what's there)
+## design principles for this redesign
+
+Locked from prior conversations and central memory:
+
+1. **Solve structurally, not symptomatically.** A workflow misfit (5-tap switch where 1 should suffice) is the structural problem; cosmetic patches don't help.
+2. **Long-term product experience trumps short-term wins.** No metric-shaped polish that hurts how the product feels.
+3. **Simple solutions to real problems beat complex ones long-run.** Default to the smallest version that solves the actual problem. Drop UUIDs, time-windows, soft-resume modals, and other "rigour" that doesn't earn its keep at POC scale.
+
+---
+
+## current state
 
 **Storage** (`waitlist/app/session.js`):
 - `kaya.session` — single active session in localStorage
-- `kaya.sessions.history` — last 20 ended sessions (added 2026-04-26 with the V2 lift)
+- `kaya.sessions.history` — last 20 ended sessions (added 2026-04-26)
 
-**UI surfaces** :
-- Dashboard (`/app/`): a thin "session banner" — either "No active patient session · Start a session →" *or* "Session with HC · 14:32 · 3 translations · DE speaker · End". Sits between the greeting and the feature-grid. Plus a "Past sessions" list section below the minutes meter (inactive when empty).
-- Consent flow (`/app/consent/`): full form for new sessions. ~5 fields including a 500-char care-context note + consent-type radios + (if proxy) proxy-agreed-by free text.
-- Translator (`/app/translator/`): renders the same session banner at top so the caregiver can see context but can't switch from inside the tool.
+**UI surfaces**:
+- Dashboard (`/app/`): a thin "session banner" above the feature-grid. Either *"No active patient session · Start a session →"* or *"Session with HC · 14:32 · 3 translations · DE speaker · End"*. Plus a "Past sessions" list section below the minutes meter.
+- Consent flow (`/app/consent/`): full form for new sessions — ~5 fields including a 500-char care-context note + consent-type radios + (if proxy) proxy-agreed-by free text.
+- Translator (`/app/translator/`): renders the same session banner at top — visible context, no switch affordance from inside the tool.
 
 **What's missing**:
-- Quick-switch among recent patients (no UI affordance — every switch goes through full consent form).
-- Resume signal — same initials within a shift means "same patient, just continuing." Today every resume is a fresh consent form regardless of recency.
-- Patient-card prominence — the session banner is treated as ambient info, not the primary action surface.
+- Quick-switch among recent patients. Every switch goes through full consent form.
+- Pre-fill on resume — same patient initials + lang + gender from history don't pre-populate the form.
 
 ---
 
-## decisions to lock before building
+## the simple design
 
-These need founder sign-off before code.
+**Patient identifier:** the initials the caregiver typed. No UUID, no hidden id. If they have two HCs, they disambiguate by recency or context — same as on paper. POC-scale collisions are rare and the caregiver knows which is which.
 
-1. **Resume window for "same patient, continuous shift" — what counts as continuous?** Proposal: ≤ 2 hours since the last session with matching initials → soft re-confirm (one toggle: *"Still the same patient, same consent"*). >2 hours OR new initials → full consent form. Per-session consent stays a hard requirement, but the metadata (initials, lang, gender) pre-fills.
-2. **Patient identifier — initials only, or also a patient-id (UUID)?** Today: `patientInitials` is a free-text field, used as the only id. Two caregivers could have two HC patients today and the system can't tell them apart. **Recommendation: keep initials as the user-facing label, but generate a stable per-patient UUID locally on first start so multiple HC sessions are distinct in history**. Initials remain the only identifying string visible. UUID is invisible, used only for joining history rows.
-3. **Care-context note retention — clear on session end, or carry across resumes?** Today: cleared on `endSession` (per the GDPR-conservative posture). For resume-within-shift it would be nice to carry forward. Tradeoff: GDPR principle of "minimum retention" vs. UX of "don't make me re-type the situation." **Recommendation: carry care-context across resumes within the 2-hour window only. Discard outside that window.**
-4. **Server-side persistence — yes, no, or later?** This scoping doc proposes localStorage-only for now (matches today's posture). Cross-device sync is a separate decision (V2 — see `POC.md` parking lot). Flag for confirmation.
-5. **What if there's already an active session and the user taps "switch to MS"?** Two options: (a) auto-end the active session and start MS, (b) prompt "End session with HC and start with MS?" with a one-tap confirm. **Recommendation: (b)** — explicit beats implicit when consent is involved.
+**Metadata retention:** the existing `kaya.sessions.history` already stores last-20 ended sessions perpetually until the caregiver hits "Clear history." No time-window, no expiry. Their device, their data.
 
----
+**Consent:** per-session, **always fresh**. GDPR Art 9 requires it. Resume tiles pre-fill metadata (initials, lang, gender, care-context) but the consent form *still appears*, the caregiver still re-asks the patient verbally, still flips the toggle. No soft-resume shortcuts.
 
-## proposed redesign
-
-### Dashboard structure (replace, don't add to)
+**Switch flow:**
 
 ```
-[topbar — brand + sign-out]
-
-[greeting]                                      "Hi, Ashish."
-
-[PATIENT CARD — primary affordance, replaces session banner]
-  Active state:
-    ┌──────────────────────────────────────────────────┐
-    │  HC                          [Switch ↻] [End ◼]  │
-    │  Patient · DE speaker · 14:32 · 3 translations   │
-    │  "Confused about meds — bedside dropping things" │   ← care-context if present
-    └──────────────────────────────────────────────────┘
-
-  Inactive + has history (most recent 3 patients shown as resume tiles):
-    ┌──────────────────────────────────────────────────┐
-    │  Continue with                                    │
-    │  [HC · 12m ago] [MS · 3h ago] [JO · yesterday]   │
-    │                                            [+ New patient]
-    └──────────────────────────────────────────────────┘
-
-  Inactive + no history (first-ever):
-    ┌──────────────────────────────────────────────────┐
-    │  + Start a patient session                        │
-    │  Verbal consent + minimal patient ID, all local. │
-    └──────────────────────────────────────────────────┘
-
-[feature grid: Translate / Practice]
-
-[minutes meter (when relevant)]
-
-[past sessions list  — full history, last 20]
+Dashboard
+  ↓
+[Past sessions list] — most recent 3 patients shown as resume tiles + "+ New patient"
+  ↓
+Tap "HC" → open /app/consent/?initials=HC&lang=de&gender=female&care_context=...
+  ↓
+Form pre-filled. Caregiver verifies, asks for verbal consent, flips toggle, taps Start.
 ```
 
-### Switch flow (the main shortcut)
-
-User taps a "Continue with HC" tile from the dashboard:
-
-- If most-recent HC session ended ≤ 2h ago: **soft re-confirm modal** (*"Still the same patient HC, still verbal consent?"* → one toggle, one button). On confirm: new session row, same initials/lang/gender, care-context carried, ready in <1s.
-- If HC was last seen > 2h ago: navigate to `/app/consent/` with form **pre-filled** (initials, lang, gender from history). Caregiver verifies, taps Start. Form retains the consent-type discipline.
-- If there's an active session with someone else: prompt *"End session with [current] and start with HC?"* — one tap to confirm.
-
-### Translator-side awareness (scope creep risk — flag)
-
-Should the translator know which patient is active and tag every translation with that patient's local UUID? **Out of scope of this doc** — that's the V2 "patient memory across sessions" item from the POC parking lot. Note as a follow-on.
+**That's it.** From 5 taps + form-typing to **3 taps + verify**.
 
 ---
 
-## telemetry implications (per CLAUDE.md "telemetry per feature" rule)
+## decisions to lock with founder before code
 
-New events to add (need rows in `TELEMETRY.md` §7 + registration in `pipeline_health` view):
+After the over-engineered version was simplified, only two real decisions remain:
 
-| event_name | when fired | payload | retention | report metric |
-|---|---|---|---|---|
-| `session_started` | startSession() success | `{ resumed: bool, source: "fresh" | "soft_resume" | "consent_form" }` | metadata-only | activation funnel + workflow signal |
-| `session_ended` | endSession() | `{ duration_ms, translation_count }` | metadata-only | "what flipped" feed for fade count |
-| `patient_switch` | user taps a "Continue with X" tile while another session is active | `{ }` | metadata-only | rounds-fit signal — if non-zero, this validates the entire redesign |
+1. **Active-session conflict on tile-tap.** If there's already an active session with patient A and the caregiver taps "Resume HC", what happens? Two options: (a) auto-end A and start HC, (b) prompt *"End session with A and start with HC?"* one-tap confirm. **Recommendation: (b)** — explicit beats implicit when consent is involved.
 
-These are `ui_event_type` extensions (not new tables). Migration: add to the enum.
+2. **What to show on each resume tile.** Just initials? Or initials + last-translation-count + relative time ("HC · 12 translations · 14m ago")? **Recommendation: initials + relative time only.** Translation count is internal data that doesn't help the caregiver pick the right patient; recency does.
+
+(Server-side persistence stays out of scope. localStorage-only matches today's posture and the privacy story. V2 if data shows cross-device sync is needed.)
 
 ---
 
-## build slices (parallel agents per `CLAUDE.md` engineering process)
+## telemetry (per CLAUDE.md "telemetry per feature" rule)
 
-Three independent slices.
+Two new `ui_event_type` enum values added to existing `ui_events` table — no new tables, no new endpoint.
 
-**Slice A — `kaya.patient.uuid` per-patient stable id + history schema upgrade.**
-- Files: `waitlist/app/session.js`
-- Changes: add `patientUuid` (generated on first start with given initials) to session shape; rewrite history reads to group by uuid; back-compat with existing localStorage rows that don't have uuid (treat absence as "single legacy patient").
-- Acceptance: starting a session twice with same initials creates two distinct history rows with different uuids; querying `getSessionHistoryByPatient(uuid)` returns only matching rows.
+| event_name | when fired | payload | report metric |
+|---|---|---|---|
+| `session_started` | startSession() success | `{ resumed: bool }` | rounds-fit signal — % of session starts that came from a resume tile vs. a fresh start. Single metric the POC validates. |
+| `patient_switch` | user taps a resume tile while an active session is non-null | `{}` | confirms the *switching* assumption (separate from *starting*) |
 
-**Slice B — patient card + resume-tile UI on dashboard.**
-- Files: `waitlist/app/index.html` (dashboard), `waitlist/app/session.js` (helper exports)
-- Replaces: the existing `<div id="sessionBanner">` mount with a richer patient-card component. Adds resume tiles. Rewires the past-sessions list to live inside the patient card OR fold below it.
-- Acceptance: switching from active-state to inactive-state to has-history-state renders correctly without page reload; resume tile click triggers the right flow (soft re-confirm vs. consent-form-with-prefill).
-
-**Slice C — soft-resume consent flow + ui_events instrumentation.**
-- Files: `waitlist/app/consent/index.html`, new `waitlist/api/_lib/session-resume.js` helper if needed
-- Adds: pre-fill query-params support (consent flow accepts `?initials=HC&lang=de&gender=female&resume=true` and pre-populates), soft-resume modal on dashboard for ≤2h cases, telemetry emission.
-- Acceptance: tapping resume-tile within 2h shows the modal not the form; outside 2h shows the form with values pre-filled; telemetry rows land in `ui_events`.
+These flow through `pipeline_health` automatically once they're in the enum. New event sources documented in `TELEMETRY.md` §7.
 
 ---
 
-## POC step (per the engineering-process two-part scoping rule)
+## build (one slice, parallel-agent-ready)
 
-Before scaling up, build a small POC to verify the resume-window assumption against real usage:
+**Slice — patient resume tiles + consent pre-fill.**
 
-1. Ship **Slice A only** (uuid + history-by-patient).
-2. Add a temporary 2-tile resume area below the existing session banner — no consent flow change, no patient-card refactor. Just: *"Continue HC"* / *"Continue MS"* buttons that call existing `startSession()` with prior values.
-3. Watch behavior for 1 week (or 50 sessions, whichever comes first):
-   - How often do caregivers tap a resume tile vs. start fresh?
-   - Within what window? Are 2 hours, 4 hours, 24 hours all common, or does usage cluster tightly?
-4. Take learnings → finalize the resume window + consent rules → build Slice B + C properly.
+Files:
+- `waitlist/app/index.html` — dashboard: replace the existing "Past sessions" list rendering with a tighter "patient picker" component. Active-state shows current session; inactive-state shows resume tiles for most-recent-3 patients + "+ New patient" tile.
+- `waitlist/app/consent/index.html` — accept query params (`?initials=...&lang=...&gender=...&care_context=...`) and pre-populate the form fields when present. Consent toggle is **never pre-checked**.
+- `waitlist/supabase/2026-04-NN-add-resume-event-types.sql` — alter `ui_event_type` enum: add `session_started`, `patient_switch`.
+- `waitlist/app/index.html` (script) — emit the two new events.
+- `TELEMETRY.md` §7 — document the new event types.
 
-If POC shows resume tiles are tapped <10% of session starts, the entire redesign needs rethinking — caregivers may be doing one-patient-at-a-time despite the rounds assumption. Don't scale up before that data exists.
+Acceptance:
+- Inactive session + has history → dashboard shows up to 3 resume tiles + "+ New patient".
+- Active session → dashboard shows current session card with End button (resume tiles hidden).
+- Tap resume tile → consent form opens with metadata pre-filled, consent toggle empty.
+- Tap "+ New patient" with active session → confirm modal *"End session with [current] and start fresh?"* with one-tap confirm; if no active session, navigates straight to consent form (empty).
+- Telemetry: `session_started` fires on consent submit with `resumed: true` if pre-fill was used, `resumed: false` for fresh starts. `patient_switch` fires when a resume tile was tapped while a session was active.
+
+Estimated scope: **~2 hours** (including test).
+
+---
+
+## POC step (single-signal validation)
+
+Before scaling further, validate the core assumption: **caregivers actually use the resume flow.**
+
+1. Ship the slice above to production.
+2. Watch for **1 week or 50 session starts**, whichever comes first.
+3. Single metric: `% of session_started events with resumed=true`.
+
+Gates:
+- **≥30% resumed** → assumption holds, redesign was the right call. Polish (animations, sub-tiles, etc.) becomes worthwhile.
+- **<30% resumed** → caregivers do one-patient-per-session despite the rounds intuition. The switching frame is wrong; rethink.
+
+No 2-week iteration loop, no multi-stage rollout, no thresholds-on-thresholds. One ratio, one decision.
 
 ---
 
 ## scope explicitly out
 
-- Cross-device patient memory (server-side `public.patient_sessions` table). Separate decision.
-- Translation history tied to patient UUID. V2 parking-lot item.
-- Patient timeline view ("everything HC said + everything I translated last week"). V2.
-- Auto-detect "is this the same patient as before" via voice/biometric. Definitely never.
+- **Patient UUIDs / hidden identifiers.** Initials are the join key.
+- **Time-windowed resume rules.** Always show consent fresh; metadata persists until caregiver clears.
+- **Cross-device patient memory** (server-side `public.patient_sessions` table). V2 if real cross-device demand surfaces.
+- **Translation history tied to patient.** V2 — separate decision from this redesign.
+- **Patient timeline view** ("everything HC said + translated last week"). V2.
+
+---
+
+## what changed from the v1 (over-engineered) draft
+
+For the record, since the simplification was a real learning moment:
+
+| v1 (over-engineered) | v2 (simple) | why |
+|---|---|---|
+| stable per-patient UUID | initials text as join key | UUID solves a hypothetical collision problem, makes data more identifying not less. Initials are sufficient at POC scale. |
+| 2-hour soft-resume window | always-fresh consent + perpetual metadata | conflated metadata-retention with consent-timing. GDPR requires per-session consent; metadata has no time constraint. The 2h threshold solved nothing. |
+| 3 build slices (A/B/C) | 1 slice | UUID slice removed; soft-resume modal removed; everything that's left is small enough to ship together. |
+| POC = "watch for window-of-recency patterns" | POC = "ratio of resumed:fresh starts" | the question I was testing was born from defending the 2h threshold. drop the threshold, drop the question, keep the actual signal. |
+
+Captured to learnings: when a design feels "rigorous" because of identifiers, time-windows, or middle-ground abstractions, ask if the problem is real or imagined.
 
 ---
 
 ## next steps
 
-1. Founder reviews + signs off on the 5 locked decisions in section "decisions to lock".
-2. Build POC (Slice A + temporary 2-tile resume) — ~half-day.
-3. Watch for 1 week; capture learnings.
-4. If validated, scale to full Slice B + C.
-5. Telemetry rows land in `TELEMETRY.md`; archive this scoping doc.
-
----
-
-## related context
-
-- Today's session-history shipment (V2 lift, `kaya.sessions.history` localStorage cap-20) is the foundation Slice A builds on.
-- `POC.md` parking-lot lists "Patient memory across sessions" and "Patient workspace UI" as V2 items — this scoping doc lifts the *workspace UI* piece into POC, defers the *memory* piece to V2 proper.
-- `DESIGN.md` will need a "patient card" component pattern entry once Slice B ships.
-- "Solve structurally" + "Long-term product experience trumps short-term wins" both apply — this redesign is a structural fix to a workflow misfit, not a cosmetic patch.
+1. Founder reviews + signs off on the 2 real decisions (active-session conflict, resume-tile content).
+2. Build the slice (~2h).
+3. Ship to prod, watch the resumed-ratio for 1 week / 50 starts.
+4. If ≥30%, polish; if <30%, rethink.
+5. Telemetry rows land in `TELEMETRY.md`; archive this scoping doc once shipped.
