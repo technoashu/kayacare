@@ -15,10 +15,13 @@
 //    best-effort.
 //  - failure_reason is sanitised: email-like substrings are replaced with
 //    [email] before insert, then truncated to 500 chars.
-//  - Downstream Supabase errors are logged, not surfaced — the client
-//    always sees success (telemetry is best-effort).
+//  - Downstream Supabase errors no longer get swallowed: they go to
+//    public.event_insert_errors via logInsertError (Slice C). The client
+//    still sees 202 — the founder sees the failure in pipeline_health.
 //
 // Env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY.
+
+import { logInsertError } from './_lib/event-insert-error.js';
 
 export const config = { runtime: 'edge' };
 
@@ -95,6 +98,14 @@ export default async function handler(req) {
 async function recordEvent({ authHeader, eventType, anonSessionId, failureReason, userAgent }) {
   const authUserId = await resolveAuthUserId(authHeader);
 
+  const payload = {
+    anon_session_id: anonSessionId,
+    auth_user_id:    authUserId,
+    event_type:      eventType,
+    failure_reason:  failureReason,
+    user_agent:      userAgent,
+  };
+
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/signin_events`, {
       method: 'POST',
@@ -104,20 +115,20 @@ async function recordEvent({ authHeader, eventType, anonSessionId, failureReason
         'content-type': 'application/json',
         prefer: 'return=minimal',
       },
-      body: JSON.stringify({
-        anon_session_id: anonSessionId,
-        auth_user_id:    authUserId,
-        event_type:      eventType,
-        failure_reason:  failureReason,
-        user_agent:      userAgent,
-      }),
+      body: JSON.stringify(payload),
     });
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
-      console.error('signin-event insert failed', res.status, errText);
+      // Forward to event_insert_errors so pipeline_health sees it.
+      // Status + body in the error message gives enough to debug from SQL.
+      await logInsertError(
+        'signin_events',
+        new Error(`insert failed ${res.status}: ${errText}`),
+        payload
+      );
     }
   } catch (err) {
-    console.error('signin-event insert threw (non-fatal)', err?.message);
+    await logInsertError('signin_events', err, payload);
   }
 }
 

@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pricing — Kaya</title>
-<meta name="description" content="Kaya pricing — free today, lock in lifetime access for €29 as a founding member before we launch the paid monthly plan.">
+<meta name="description" content="Kaya pricing — free today, lock in lifetime access for €5 as a founding member before we launch the paid monthly plan.">
 <link rel="canonical" href="https://kayacare.app/pricing.html">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <meta name="theme-color" content="#EEE9DF">
 <meta property="og:title" content="Kaya — Pricing">
-<meta property="og:description" content="Lock in Kaya lifetime as a founding member. €29 one-time, before the paid plan launches.">
+<meta property="og:description" content="Lock in Kaya lifetime as a founding member. €5 one-time, before the paid plan launches.">
 <meta property="og:image" content="https://kayacare.app/og.png">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://kayacare.app/pricing.html">
@@ -150,6 +150,9 @@
   .cta-primary:hover { background: var(--sage-deep); transform: translateY(-1px); }
   .cta-secondary { background: transparent; color: var(--ink); border-color: var(--line-strong); }
   .cta-secondary:hover { background: var(--bg-alt); border-color: var(--ink-mute); }
+  .cta-primary svg, .cta-secondary svg {
+    width: 18px; height: 18px; flex-shrink: 0;
+  }
 
   .under-cta {
     text-align: center;
@@ -186,6 +189,94 @@
 </head>
 <body>
 
+<!-- Kaya anon-session cookie + pricing_viewed emission.
+     Issues the cookie if missing (a visitor may land directly on /pricing.html
+     without hitting / first). Emits pricing_viewed with { signed_in } and a
+     Bearer token if a Supabase session is present so the server stamps
+     auth_user_id — this enables the "pricing → no checkout" cohort query. -->
+<script>
+(function () {
+  var COOKIE = 'kaya_anon_session_id';
+  var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  function readCookie(name) {
+    var parts = document.cookie ? document.cookie.split(';') : [];
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i].trim();
+      var eq = p.indexOf('=');
+      if (eq < 0) continue;
+      if (p.slice(0, eq) === name) {
+        try { return decodeURIComponent(p.slice(eq + 1)); } catch (e) { return p.slice(eq + 1); }
+      }
+    }
+    return null;
+  }
+  function uuidv4() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var b = new Uint8Array(16);
+    (window.crypto || window.msCrypto).getRandomValues(b);
+    b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+    var h = []; for (var i = 0; i < 16; i++) h.push((b[i] + 0x100).toString(16).slice(1));
+    return h[0]+h[1]+h[2]+h[3]+'-'+h[4]+h[5]+'-'+h[6]+h[7]+'-'+h[8]+h[9]+'-'+h[10]+h[11]+h[12]+h[13]+h[14]+h[15];
+  }
+  var sid = readCookie(COOKIE);
+  if (!sid || !UUID_RE.test(sid)) {
+    sid = uuidv4();
+    var secure = location.protocol === 'https:' ? '; Secure' : '';
+    // NOTE: if we ever split surfaces across subdomains (e.g.
+    // app.kayacare.app vs kayacare.app), add `; Domain=.kayacare.app`
+    // here so the join key persists across the split.
+    document.cookie = COOKIE + '=' + sid + '; Path=/; Max-Age=31536000; SameSite=Lax' + secure;
+  }
+  // Try to find a Supabase session in localStorage (the JS SDK stores it
+  // there by default). We don't need to import supabase-js for this — the
+  // key shape is `sb-<projectref>-auth-token`. Anything we find we hand to
+  // the server as a Bearer; the server treats invalid tokens as anon.
+  function findSupabaseAccessToken() {
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k) continue;
+        if (k.indexOf('sb-') === 0 && k.endsWith('-auth-token')) {
+          var raw = localStorage.getItem(k);
+          if (!raw) continue;
+          var parsed = JSON.parse(raw);
+          // Either { access_token, ... } or [access_token, refresh_token, ...]
+          if (parsed && typeof parsed === 'object') {
+            if (typeof parsed.access_token === 'string') return parsed.access_token;
+            if (Array.isArray(parsed) && typeof parsed[0] === 'string') return parsed[0];
+            if (parsed.currentSession && typeof parsed.currentSession.access_token === 'string') {
+              return parsed.currentSession.access_token;
+            }
+          }
+        }
+      }
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+  var accessToken = findSupabaseAccessToken();
+  var headers = { 'content-type': 'application/json' };
+  if (accessToken) headers['authorization'] = 'Bearer ' + accessToken;
+  // No `signed_in` field on payload — it lies on stale tokens, and the
+  // server already resolves auth_user_id from Bearer. Cohort SQL uses
+  // `auth_user_id is not null`, never `signed_in`.
+  var body = JSON.stringify({
+    event_type: 'pricing_viewed',
+    anon_session_id: sid,
+  });
+  try {
+    // Note: sendBeacon doesn't take headers. We need the auth header to
+    // resolve auth_user_id, so use fetch + keepalive when signed in.
+    if (accessToken) {
+      fetch('/api/ui-event', { method: 'POST', headers: headers, body: body, keepalive: true }).catch(function () {});
+    } else if (navigator.sendBeacon) {
+      navigator.sendBeacon('/api/ui-event', new Blob([body], { type: 'application/json' }));
+    } else {
+      fetch('/api/ui-event', { method: 'POST', headers: headers, body: body, keepalive: true }).catch(function () {});
+    }
+  } catch (e) { /* ignore */ }
+})();
+</script>
+
 <header class="page-nav">
   <div class="container nav-inner">
     <a href="/" class="brand"><span class="dot"></span>Kaya</a>
@@ -197,8 +288,8 @@
   <div class="container">
     <div class="hero">
       <span class="eyebrow">Founding member pricing</span>
-      <h1>Lock in Kaya <em>forever</em> at €29.</h1>
-      <p class="lede">Kaya is free to try today. Before we launch the paid monthly plan, the first 100 people can lock in lifetime access — every current and future feature — for a one-time €29.</p>
+      <h1>Lock in Kaya <em>forever</em> at €5.</h1>
+      <p class="lede">30 voice minutes a month are free. For €5 one-time, founding members unlock unlimited voice for life + every paid feature we ever ship. First 100 seats, no monthly fee ever.</p>
     </div>
 
     <div class="scarcity">
@@ -236,7 +327,7 @@
         <h3>Kaya Founding Member</h3>
         <p class="sub">One-time payment. Unlimited everything, forever. Includes every feature we ship from now on — no upsells, no "Pro tier" you'll need to upgrade to later.</p>
         <div class="price">
-          <span class="amt">€29</span>
+          <span class="amt">€5</span>
           <span class="cycle">one-time · lifetime</span>
         </div>
         <ul class="feat-list">
@@ -250,7 +341,7 @@
           <li class="soon">Your name in the founding-member list (optional)</li>
         </ul>
         <button type="button" id="checkoutCta" class="cta-primary">
-          Become a founding member — €29
+          Become a founding member — €5
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
         </button>
         <p class="under-cta">
@@ -326,7 +417,7 @@
   // Client-side tokens are safe to expose — they can only open checkout for
   // prices you've already created in Paddle's catalog.
   const PADDLE_CLIENT_TOKEN = 'live_3e533c7e9ad537becab2244b58e';
-  const FOUNDING_PRICE_ID   = 'pri_01kpzwbm18b1vq64vbyxyqbk3k';
+  const FOUNDING_PRICE_ID   = 'pri_01kq061avbptx7kjmgxyd6jkge';
 
   const ctaBtn = document.getElementById('checkoutCta');
 

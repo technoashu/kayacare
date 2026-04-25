@@ -305,6 +305,78 @@
     font-size: 13px;
   }
 
+  /* Thumbs up / down — quality signal, low-friction UX. Tiny icon pair
+     below output; thumbs-down opens an inline "what should it have said?"
+     field for optional correction (POC.md checklist). */
+  .thumbs-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: 4px;
+  }
+  .thumb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    background: var(--bg-page);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--ink-mute);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .thumb-btn:hover { border-color: var(--sage); color: var(--sage-deep); }
+  .thumb-btn svg { width: 14px; height: 14px; }
+  .thumb-btn[data-state="active-up"] {
+    background: var(--sage-soft);
+    border-color: var(--sage);
+    color: var(--sage-deep);
+  }
+  .thumb-btn[data-state="active-down"] {
+    background: var(--coral-soft);
+    border-color: var(--coral);
+    color: var(--coral-deep);
+  }
+  .thumb-btn[disabled] { opacity: 0.55; cursor: default; }
+  .thumb-correction {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .thumb-correction[hidden] { display: none; }
+  .thumb-correction input {
+    flex: 1;
+    font-family: var(--jakarta);
+    font-size: 13px;
+    color: var(--ink);
+    background: var(--bg-page);
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    padding: 7px 10px;
+    transition: border-color 0.15s;
+  }
+  .thumb-correction input:focus { outline: none; border-color: var(--sage); }
+  .thumb-correction button {
+    font-family: var(--jakarta);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--ink-soft);
+    background: var(--bg-card);
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .thumb-correction button:hover { background: var(--sage-soft); border-color: var(--sage); color: var(--sage-deep); }
+  .thumb-correction button[data-state="sent"] { background: var(--sage-soft); color: var(--sage-deep); border-color: var(--sage); }
+
   /* Copy button on translation output */
   .copy-btn {
     display: inline-flex;
@@ -449,19 +521,32 @@
   .output-meta {
     display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
   }
-  .conf-pill, .medical-pill {
-    font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
-    padding: 4px 10px; border-radius: 99px;
-    text-transform: uppercase;
-  }
-  .conf-pill.high { background: var(--sage-soft); color: var(--sage-deep); }
-  .conf-pill.mid  { background: var(--warn-soft); color: var(--warn); }
-  .conf-pill.low  { background: var(--coral-soft); color: var(--coral-deep); }
-  .conf-pill.na   { background: rgba(42,42,40,0.05); color: var(--ink-mute); }
   .medical-pill {
+    font-size: 11px; font-weight: 600;
+    padding: 4px 10px; border-radius: 99px;
     background: rgba(42,42,40,0.05); color: var(--ink-soft);
-    letter-spacing: 0.02em; text-transform: none; font-weight: 600;
+    letter-spacing: 0.02em;
   }
+  .conf-note {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-top: 10px;
+    padding: 0;
+    float: right;               /* bottom-right of the output card */
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ink-mute);
+    letter-spacing: 0.01em;
+    line-height: 1;
+  }
+  .conf-note .conf-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    display: inline-block; flex-shrink: 0;
+    background: var(--ink-mute);
+  }
+  .conf-note--high .conf-dot { background: var(--sage); }
+  .conf-note--mid  .conf-dot { background: var(--warn); }
+  .conf-note--low  .conf-dot { background: var(--coral); }
+  .output-card::after { content: ''; display: block; clear: both; }
   .source-badge {
     margin-left: auto;
     font-size: 10px; color: var(--ink-mute);
@@ -654,6 +739,72 @@ const sourceEl    = document.getElementById('source');
 const btn         = document.getElementById('translateBtn');
 const output      = document.getElementById('output');
 const micBtn      = document.getElementById('micBtn');
+
+// ============================================================
+// Telemetry plumbing — Slice A (translation_events) + Slice B (ui_events).
+// Reads anon_session_id from the kaya_anon_session_id cookie issued by
+// Slice B on the landing page. Falls back to a legacy localStorage key
+// while that's still in flight; both are best-effort, so no anon id ⇒
+// the emitter quietly skips the call rather than failing the user flow.
+// ============================================================
+function readAnonSessionIdCookie() {
+  const m = document.cookie.match(/(?:^|;\s*)kaya_anon_session_id=([0-9a-f-]{36})/i);
+  if (m) return m[1];
+  // Back-compat: Slice B sets the cookie; older clients may have set
+  // localStorage.kaya.anon_session_id (cleared on signout, see signOutBtn
+  // handler above). Use it if no cookie has landed yet.
+  try {
+    const ls = localStorage.getItem('kaya.anon_session_id');
+    if (ls && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ls)) return ls;
+  } catch {}
+  return null;
+}
+
+// Emit a translation_events row via /api/telemetry. event_type is one of
+// 'translated' | 'thumbs_up' | 'thumbs_down' | 'copied' | 'played' | 'shared'.
+// Best-effort — never throws, never blocks the UI.
+async function emitTelemetry(eventType, opts = {}) {
+  try {
+    const anonSessionId = readAnonSessionIdCookie();
+    if (!anonSessionId) return;                                  // pre-cookie traffic; skip
+    const body = { event_type: eventType, anon_session_id: anonSessionId };
+    if (opts.parent_event_id) body.parent_event_id = opts.parent_event_id;
+    if (opts.tts_used != null)   body.tts_used = !!opts.tts_used;
+    if (opts.tts_failed != null) body.tts_failed = !!opts.tts_failed;
+    await fetch('/api/telemetry', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'authorization': `Bearer ${window.kayaAuth.accessToken}`, // optional — server derives auth_user_id
+      },
+      body: JSON.stringify(body),
+      keepalive: true,                                           // survives nav-away (e.g. Cmd+click on a link mid-emit)
+    });
+  } catch {
+    // Telemetry is best-effort. Swallow and move on — we don't want a
+    // network blip to surface as a UI error.
+  }
+}
+
+// Emit a ui_events row via /api/ui-event (built by Slice B). Used for
+// language_picker_opened and language_picker_tapped.
+async function emitUiEvent(eventType, payload) {
+  try {
+    const anonSessionId = readAnonSessionIdCookie();
+    if (!anonSessionId) return;
+    const body = { event_type: eventType, anon_session_id: anonSessionId };
+    if (payload && typeof payload === 'object') body.payload = payload;
+    await fetch('/api/ui-event', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'authorization': `Bearer ${window.kayaAuth.accessToken}`,
+      },
+      body: JSON.stringify(body),
+      keepalive: true,
+    });
+  } catch { /* best-effort */ }
+}
 const micLabel    = document.getElementById('micLabel');
 // ==================== Output-language picker (pills + search) ====================
 // EN and DE are the only user-selectable values today. The full cascade supports
@@ -685,7 +836,16 @@ function setOutputLang(code) {
 }
 
 langPills.forEach(pill => {
-  pill.addEventListener('click', () => setOutputLang(pill.dataset.lang));
+  pill.addEventListener('click', () => {
+    setOutputLang(pill.dataset.lang);
+    // language_picker_tapped fires for every tap, including the live EN/DE
+    // pills. is_supported = whether we actually translate to that language
+    // today (= 'en' or 'de').
+    emitUiEvent('language_picker_tapped', {
+      selected_lang: pill.dataset.lang,
+      is_supported: pill.dataset.lang === 'en' || pill.dataset.lang === 'de',
+    });
+  });
 });
 
 function renderLangList(filter = '') {
@@ -713,6 +873,10 @@ langMoreBtn.addEventListener('click', () => {
     langMoreBtn.setAttribute('aria-expanded', 'true');
     // Focus search on open for keyboard users
     setTimeout(() => langSearch.focus(), 0);
+    // language_picker_opened fires only on the "More languages…" panel
+    // open. The visible EN/DE pills are always-shown; treating their
+    // taps as "opened" would inflate the signal.
+    emitUiEvent('language_picker_opened', {});
   } else {
     langPanel.hidden = true;
     langMoreBtn.setAttribute('aria-expanded', 'false');
@@ -822,7 +986,11 @@ let currentServerAudioUrl = null;
 
 // Try server TTS (ElevenLabs) first. Fallback to Web Speech API if server
 // returns 503 (not configured / failed) or the network is unreachable.
-async function speak(text, langCode, { onEnd } = {}) {
+//
+// onFallback fires when server TTS could not be used and we silently fell
+// through to the Web Speech API. onAudioError fires when the audio element
+// errored mid-playback. Either signal counts as tts_failed for telemetry.
+async function speak(text, langCode, { onEnd, onFallback, onAudioError } = {}) {
   if (!text) return;
   stopSpeaking();
 
@@ -840,14 +1008,16 @@ async function speak(text, langCode, { onEnd } = {}) {
       const audio = new Audio(url);
       currentServerAudio = audio;
       audio.onended = () => { cleanupServerAudio(); onEnd?.(); };
-      audio.onerror = () => { cleanupServerAudio(); onEnd?.(); };
+      audio.onerror = () => { cleanupServerAudio(); onAudioError?.(); onEnd?.(); };
       await audio.play();
       return;
     }
     // Non-OK (503 not_configured, 429 rate_limited, etc.) — fall through to browser TTS
+    onFallback?.();
   } catch (err) {
     // Network error — fall through to browser TTS
     console.warn('[kaya] server TTS failed, using browser fallback', err?.message);
+    onFallback?.();
   }
 
   // Fallback: Web Speech API
@@ -907,7 +1077,10 @@ async function translate() {
         'content-type': 'application/json',
         'authorization': `Bearer ${window.kayaAuth.accessToken}`,
       },
-      body: JSON.stringify({ text, from: 'auto', to: outputLang }),
+      body: JSON.stringify({
+        text, from: 'auto', to: outputLang,
+        anon_session_id: readAnonSessionIdCookie(),     // for translation_events anon_session_id key
+      }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) {
@@ -915,6 +1088,10 @@ async function translate() {
       return;
     }
     bumpTranslationCount();
+    // event_id is set by the server and echoed back; we hold onto it so
+    // the per-card thumbs/copy/play buttons can emit follow-up events
+    // with parent_event_id = data.event_id. Server already inserted the
+    // matching `translated` row asynchronously via ctx.waitUntil.
     renderResult(data);
   } catch (err) {
     output.innerHTML = `<div class="status error">Can't reach the translator — check your connection.</div>`;
@@ -984,11 +1161,14 @@ async function transcribeAudio() {
       return;
     }
     const blob = new Blob(audioChunks, { type: audioMime });
-    const qs = new URLSearchParams({
+    const qsParams = {
       from: 'auto',
       to: outputLang,
       duration_sec: lastDurationSec.toFixed(2),
-    }).toString();
+    };
+    const anonForVoice = readAnonSessionIdCookie();
+    if (anonForVoice) qsParams.anon_session_id = anonForVoice;
+    const qs = new URLSearchParams(qsParams).toString();
     const res = await fetch(`/api/voice-translate?${qs}`, {
       method: 'POST',
       headers: {
@@ -1018,11 +1198,15 @@ async function transcribeAudio() {
     voiceMinutesUsed = +(voiceMinutesUsed + capped / 60).toFixed(3);
     updateMinutesUI();
     // Voice-translate already returned the translation — render directly.
+    // event_id is the same one /api/voice-translate inserted into
+    // translation_events server-side; thumbs/copy/play emissions on this
+    // card use it as parent_event_id.
     renderResult({
       translation:   data.translation,
       confidence:    data.confidence,
       reasoning:     data.reasoning,
       medical_terms: data.medical_terms,
+      event_id:      data.event_id,
     });
   } catch (err) {
     console.error('voice-translate failed', err);
@@ -1051,17 +1235,19 @@ micBtn.addEventListener('click', () => {
   else startRecording();
 });
 
+// Three-tier confidence. Null falls back to 'uncertain' since we can't claim
+// accuracy for a translation whose engine didn't report a score.
 function confClass(c) {
-  if (c == null) return 'na';
-  if (c >= 4) return 'high';
-  if (c >= 3) return 'mid';
+  if (c == null) return 'low';
+  if (c >= 4)    return 'high';
+  if (c >= 3)    return 'mid';
   return 'low';
 }
 function confLabel(c) {
-  if (c == null)  return '✗ Rough guess';
-  if (c >= 4)     return '✓ Looks right';
-  if (c >= 3)     return '? Double-check';
-  return '! Not sure';
+  if (c == null) return 'uncertain';
+  if (c >= 4)    return 'confident';
+  if (c >= 3)    return 'likely';
+  return 'uncertain';
 }
 
 // History of recent translations — newest first, capped at 5 total (1 featured + 4 earlier).
@@ -1080,15 +1266,47 @@ function cardHtml(item, { compact = false } = {}) {
      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
      <span class="copy-label">Copy</span>
    </button>`;
-  // Show confidence + medical pills only on the featured card. Compact cards keep the controls but drop the pills for clarity.
+  // Thumbs row — only on the featured (latest) card. Compact history cards
+  // hide it to keep the scrollback small. POC.md "Thumbs up/down on every
+  // translation" intent is satisfied by gating thumbs on the visible card;
+  // older entries can still be re-translated to surface them.
+  const thumbsRow = (!compact)
+    ? `<div class="thumbs-row" data-item-id="${item.id}" aria-label="Was this translation good?">
+         <button type="button" class="thumb-btn" data-thumb="up" data-item-id="${item.id}" data-state="${item.thumbsState === 'up' ? 'active-up' : 'idle'}" aria-label="Translation was good" aria-pressed="${item.thumbsState === 'up'}">
+           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z"/><path d="M7 22V11"/></svg>
+         </button>
+         <button type="button" class="thumb-btn" data-thumb="down" data-item-id="${item.id}" data-state="${item.thumbsState === 'down' ? 'active-down' : 'idle'}" aria-label="Translation was wrong" aria-pressed="${item.thumbsState === 'down'}">
+           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3z"/><path d="M17 2v11"/></svg>
+         </button>
+       </div>`
+    : '';
+  // Confidence note now renders after the reasoning, bottom-right, as a small
+  // secondary text + coloured dot — not as a loud pill in the top meta row.
+  // Compact cards keep copy/speak controls but drop pills and the conf note.
   const metaContent = compact
     ? `${copyBtn}${speakBtn}`
-    : `<span class="conf-pill ${confClass(item.confidence)}">${confLabel(item.confidence)}</span>${pills}${copyBtn}${speakBtn}`;
+    : `${thumbsRow}${pills}${copyBtn}${speakBtn}`;
+  const confNote = (!compact)
+    ? `<div class="conf-note conf-note--${confClass(item.confidence)}"><span class="conf-dot"></span>${confLabel(item.confidence)}</div>`
+    : '';
+  // Optional inline correction field — appears under the card after a
+  // thumbs-down click. Stored only as a UI control today; the entered
+  // text is not transmitted (telemetry is metadata-only per principles
+  // in TELEMETRY.md). Capturing the correction text is a follow-up that
+  // requires the opt-in "help improve Kaya" toggle to be wired first.
+  const correction = (!compact)
+    ? `<div class="thumb-correction" id="corr-${item.id}" data-item-id="${item.id}" hidden>
+         <input type="text" placeholder="What should it have said?" aria-label="What should the translation have said?" maxlength="240">
+         <button type="button" data-state="idle">Send</button>
+       </div>`
+    : '';
   return `
     <div class="output-card${compact ? ' output-card--compact' : ''}" data-item-id="${item.id}">
       <div class="output-text">${escapeHtml(item.translation)}</div>
       <div class="output-meta">${metaContent}</div>
       ${(!compact && item.reasoning) ? `<div class="reasoning">${escapeHtml(item.reasoning)}</div>` : ''}
+      ${correction}
+      ${confNote}
     </div>`;
 }
 
@@ -1116,6 +1334,8 @@ function wireCardActions() {
           btn.dataset.state = 'idle';
           btn.querySelector('.copy-label').textContent = 'Copy';
         }, 1600);
+        // Telemetry: copied event linked to the originating translation.
+        if (item.event_id) emitTelemetry('copied', { parent_event_id: item.event_id });
       } catch {
         btn.querySelector('.copy-label').textContent = "Can't copy";
       }
@@ -1143,9 +1363,63 @@ function wireCardActions() {
         if (l) l.textContent = 'Hear it';
       });
       setSpeakState('playing');
+      // Telemetry: click-intent. tts_used=true is the signal "user clicked
+      // play". On the success path that's the only emit. On the failure
+      // path (server TTS unreachable / non-OK / audio element errored)
+      // we emit a SECOND `played` row with tts_failed=true linked to the
+      // same parent — so aggregations can spot tts failures by joining
+      // played(tts_used) → played(tts_failed) on parent_event_id.
+      if (item.event_id) emitTelemetry('played', { parent_event_id: item.event_id, tts_used: true });
+      let ttsFailedEmitted = false;
+      const emitTtsFailed = () => {
+        if (ttsFailedEmitted) return;
+        ttsFailedEmitted = true;
+        if (item.event_id) {
+          emitTelemetry('played', { parent_event_id: item.event_id, tts_failed: true });
+        }
+      };
       speak(item.translation, outputLang, {
         onEnd: () => setSpeakState('idle'),
+        onFallback:   emitTtsFailed,    // server TTS unusable → Web Speech fallback
+        onAudioError: emitTtsFailed,    // <audio> errored mid-play
       });
+    });
+  });
+  // Thumbs buttons
+  output.querySelectorAll('.thumb-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const item = historyItems.find(h => h.id === btn.dataset.itemId);
+      if (!item) return;
+      const dir = btn.dataset.thumb;                              // 'up' | 'down'
+      // Idempotent — clicking the same direction twice doesn't double-emit.
+      // Switching direction emits the new one (we don't have a 'thumb_revert'
+      // event). Server records both rows; aggregation can use latest-wins.
+      if (item.thumbsState === dir) return;
+      item.thumbsState = dir;
+      // Update DOM state on this card's pair without a full re-render
+      // (avoids losing focus / scroll position).
+      const card = btn.closest('.output-card');
+      card.querySelectorAll('.thumb-btn').forEach(b => {
+        b.dataset.state = (b.dataset.thumb === dir ? `active-${dir}` : 'idle');
+        b.setAttribute('aria-pressed', String(b.dataset.thumb === dir));
+      });
+      // Show inline correction field on thumbs-down (POC.md "optional inline
+      // 'what should it have said?' field on thumbs-down").
+      const corr = document.getElementById('corr-' + item.id);
+      if (corr) corr.hidden = (dir !== 'down');
+      // Emit telemetry — best-effort.
+      if (item.event_id) {
+        emitTelemetry(dir === 'up' ? 'thumbs_up' : 'thumbs_down', { parent_event_id: item.event_id });
+      }
+    });
+  });
+  // Inline correction submit — captures locally only (telemetry stays
+  // metadata-only per TELEMETRY.md principles). Visual confirmation only.
+  output.querySelectorAll('.thumb-correction button').forEach(submitBtn => {
+    submitBtn.addEventListener('click', () => {
+      submitBtn.dataset.state = 'sent';
+      submitBtn.textContent = 'Thanks';
+      submitBtn.disabled = true;
     });
   });
 }
@@ -1157,6 +1431,8 @@ function renderResult(r) {
     confidence:    r.confidence,
     reasoning:     r.reasoning,
     medical_terms: r.medical_terms || [],
+    event_id:      r.event_id || null,        // parent_event_id for thumbs/copy/play follow-ups
+    thumbsState:   null,                      // 'up' | 'down' | null — UI state, server is source of truth
   };
   historyItems.unshift(item);
   if (historyItems.length > 5) historyItems.length = 5;

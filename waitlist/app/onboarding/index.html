@@ -162,8 +162,7 @@
     <div class="field">
       <label class="field-label" for="primaryLanguage">Primary language</label>
       <select id="primaryLanguage" name="primaryLanguage" required>
-        <option value="">— pick one —</option>
-        <option value="en">English</option>
+        <option value="en" selected>English</option>
         <optgroup label="South Asian">
           <option value="hi">Hindi</option>
           <option value="ta">Tamil</option>
@@ -237,7 +236,7 @@
       </div>
     </div>
 
-    <button type="submit" class="submit-btn" id="submitBtn" disabled>Continue to translator</button>
+    <button type="submit" class="submit-btn" id="submitBtn" disabled>Continue to Kaya</button>
     <button type="button" class="skip-btn" id="skipBtn" disabled>Skip for now</button>
     <p class="skip-hint">You can fill this in later from settings. The consent tick above is required.</p>
   </form>
@@ -283,6 +282,81 @@ try {
 }
 
 document.body.classList.add('ready');
+
+// ============================================================
+// Telemetry — emit onboarding_viewed/completed/skipped (Slice B/D).
+//   - viewed: as soon as the form is shown to the user.
+//   - completed: after a 200 from /api/user-profile (full or skip-form).
+//   - skipped: when the user leaves the page without completing.
+// We also rely on a server-side 30-min backfill (public.backfill_onboarding_skips)
+// for mobile cases where pagehide/beforeunload doesn't fire reliably.
+// ============================================================
+const KAYA_COOKIE_NAME = 'kaya_anon_session_id';
+const KAYA_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function kayaReadCookie(name) {
+  const parts = document.cookie ? document.cookie.split(';') : [];
+  for (const part of parts) {
+    const p = part.trim();
+    const eq = p.indexOf('=');
+    if (eq < 0) continue;
+    if (p.slice(0, eq) === name) {
+      try { return decodeURIComponent(p.slice(eq + 1)); } catch { return p.slice(eq + 1); }
+    }
+  }
+  return null;
+}
+function kayaUuidv4() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  // Fallback for very old browsers — fill 16 random bytes, set version + variant.
+  const b = new Uint8Array(16);
+  (window.crypto || window.msCrypto).getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, x => (x + 0x100).toString(16).slice(1));
+  return `${h[0]}${h[1]}${h[2]}${h[3]}-${h[4]}${h[5]}-${h[6]}${h[7]}-${h[8]}${h[9]}-${h[10]}${h[11]}${h[12]}${h[13]}${h[14]}${h[15]}`;
+}
+function kayaEnsureSessionId() {
+  let sid = kayaReadCookie(KAYA_COOKIE_NAME);
+  if (sid && KAYA_UUID_RE.test(sid)) return sid;
+  sid = kayaUuidv4();
+  const secure = location.protocol === 'https:' ? '; Secure' : '';
+  // NOTE: if we ever split surfaces across subdomains (e.g. app.kayacare.app
+  // vs kayacare.app), add `; Domain=.kayacare.app` here so the join key
+  // persists across the split. Today everything is on a single host.
+  document.cookie = `${KAYA_COOKIE_NAME}=${sid}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+  return sid;
+}
+const ANON_SESSION_ID = kayaEnsureSessionId();
+const PAGE_OPENED_AT = Date.now();
+let onboardingResolved = false;  // flips to true on completed OR skipped emission
+
+function emitUiEvent(eventType, payload) {
+  const body = JSON.stringify({
+    event_type: eventType,
+    anon_session_id: ANON_SESSION_ID,
+    payload: payload || null,
+  });
+  // Always use fetch+keepalive — sendBeacon strips Authorization, which
+  // would drop auth_user_id resolution server-side. fetch keepalive
+  // carries headers reliably on mobile Safari/Chrome 2022+. The 30-min
+  // server-side `backfill_onboarding_skips()` is the safety net for any
+  // unload paths where keepalive doesn't deliver.
+  const headers = { 'content-type': 'application/json' };
+  if (authSession?.access_token) headers['authorization'] = `Bearer ${authSession.access_token}`;
+  fetch('/api/ui-event', { method: 'POST', headers, body, keepalive: true }).catch(() => {});
+}
+
+// onboarding_viewed — fire once now.
+emitUiEvent('onboarding_viewed', null);
+
+// onboarding_skipped — fire on unload if not yet resolved. We hit both
+// `pagehide` (more reliable on mobile) and `beforeunload` (desktop).
+function emitSkipIfUnresolved() {
+  if (onboardingResolved) return;
+  onboardingResolved = true;  // dedupe across the two listeners
+  emitUiEvent('onboarding_skipped', { time_on_page_ms: Date.now() - PAGE_OPENED_AT });
+}
+window.addEventListener('pagehide', emitSkipIfUnresolved);
+window.addEventListener('beforeunload', emitSkipIfUnresolved);
 
 // ============================================================
 // Form wiring
@@ -348,12 +422,16 @@ form.addEventListener('submit', async (e) => {
         at:   new Date().toISOString(),
       }));
     } catch { /* ignore */ }
+    // Emit onboarding_completed before navigating away. Mark resolved so
+    // the pagehide/beforeunload handlers don't double-fire skipped.
+    onboardingResolved = true;
+    emitUiEvent('onboarding_completed', null);
     window.location.replace('/app/');
   } catch (err) {
     console.error('[kaya] profile save failed', err);
     showMsg(`Couldn't save your profile (${err.message}). Try again in a moment.`, 'error');
     submitBtn.disabled = false;
-    submitBtn.textContent = 'Continue to translator';
+    submitBtn.textContent = 'Continue to Kaya';
   }
 });
 
@@ -395,6 +473,12 @@ skipBtn.addEventListener('click', async () => {
         at:   new Date().toISOString(),
       }));
     } catch { /* ignore */ }
+    // The "Skip for now" button still posts to /api/user-profile and counts
+    // as the user completing onboarding (with deferred name + language).
+    // We emit onboarding_completed here, NOT onboarding_skipped — the latter
+    // is reserved for users who navigate away without any submission.
+    onboardingResolved = true;
+    emitUiEvent('onboarding_completed', { partial: true });
     window.location.replace('/app/');
   } catch (err) {
     console.error('[kaya] skip failed', err);

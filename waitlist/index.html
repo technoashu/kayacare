@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kaya — The German translator built for healthcare shifts</title>
-<meta name="description" content="Kaya is the German translator built for healthcare shifts. Understands medical vocabulary, dialects (Bavarian, Swabian, Plattdeutsch), and elderly speech. Built for migrant caregivers in Germany. GDPR-compliant, EU-hosted.">
+<title>Kaya — The German translator built for healthcare professionals</title>
+<meta name="description" content="Kaya is the German translator built for healthcare professionals. Understands medical vocabulary, dialects (Bavarian, Swabian, Plattdeutsch), and elderly speech. Built for migrant caregivers in Germany. GDPR-compliant, EU-hosted.">
 
 <!-- canonical + brand URL -->
 <link rel="canonical" href="https://kayacare.app/">
@@ -16,22 +16,22 @@
 <!-- Open Graph / social share -->
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://kayacare.app/">
-<meta property="og:title" content="Kaya — The German translator built for healthcare shifts">
+<meta property="og:title" content="Kaya — The German translator built for healthcare professionals">
 <meta property="og:description" content="Built for migrant caregivers in German eldercare. Kaya understands medical vocabulary, dialects, and elderly speech — the German your course didn't cover.">
 <meta property="og:site_name" content="Kaya">
 <meta property="og:locale" content="en_US">
 <meta property="og:image" content="https://kayacare.app/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Kaya — the German translator built for healthcare shifts.">
+<meta property="og:image:alt" content="Kaya — the German translator built for healthcare professionals.">
 
 <!-- Twitter card -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:url" content="https://kayacare.app/">
-<meta name="twitter:title" content="Kaya — The German translator built for healthcare shifts">
+<meta name="twitter:title" content="Kaya — The German translator built for healthcare professionals">
 <meta name="twitter:description" content="Built for migrant caregivers in German eldercare. Kaya understands medical vocabulary, dialects, and elderly speech.">
 <meta name="twitter:image" content="https://kayacare.app/og.png">
-<meta name="twitter:image:alt" content="Kaya — the German translator built for healthcare shifts.">
+<meta name="twitter:image:alt" content="Kaya — the German translator built for healthcare professionals.">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -905,13 +905,10 @@ footer {
   border: 1px solid rgba(110,142,99,0.28);
   border-radius: 24px;
   padding: clamp(36px, 5vw, 56px);
-  display: grid;
-  grid-template-columns: 1.4fr 1fr;
-  gap: clamp(24px, 4vw, 48px);
-  align-items: center;
   box-shadow: 0 30px 60px -40px rgba(40,30,20,0.14);
 }
-.partner-card h2 {
+.partner-head { max-width: 720px; }
+.partner-head h2 {
   font-size: clamp(26px, 3.2vw, 38px);
   font-weight: 700;
   letter-spacing: -0.025em;
@@ -919,24 +916,56 @@ footer {
   color: var(--ink);
   margin: 12px 0 14px;
 }
-.partner-card h2 em { font-style: italic; font-weight: 500; color: var(--sage-deep); }
-.partner-card p {
+.partner-head h2 em { font-style: italic; font-weight: 500; color: var(--sage-deep); }
+.partner-head p {
   font-size: 16px;
   line-height: 1.6;
   color: var(--ink-soft);
-  max-width: 480px;
+  max-width: 640px;
+  margin: 0;
 }
-.partner-actions {
-  display: flex; flex-direction: column; gap: 12px;
-  justify-self: end;
-  align-items: flex-start;
+.partner-feats {
+  list-style: none;
+  padding: 0;
+  margin: clamp(28px, 3.5vw, 40px) 0 clamp(28px, 3.5vw, 40px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(16px, 2.2vw, 22px);
 }
-.partner-actions .btn { width: 100%; justify-content: center; }
-.partner-actions .muted {
-  font-size: 12.5px;
+.partner-feats li {
+  background: rgba(255,255,255,0.55);
+  border: 1px solid rgba(110,142,99,0.16);
+  border-radius: 16px;
+  padding: 20px 22px;
+}
+.partner-feats h3 {
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  margin: 0 0 6px;
+}
+.partner-feats p {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin: 0;
+}
+.partner-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  border-top: 1px solid rgba(110,142,99,0.16);
+  padding-top: clamp(22px, 2.8vw, 28px);
+}
+.partner-cta-row .btn { flex: 0 0 auto; }
+.partner-cta-row .muted {
+  font-size: 13px;
   color: var(--ink-mute);
   line-height: 1.5;
-  max-width: 260px;
+  margin: 0;
+  max-width: 420px;
 }
 
 /* ============ phone mockup medical terms ============ */
@@ -978,8 +1007,7 @@ footer {
   .features-grid { grid-template-columns: repeat(2, 1fr); }
   .why-grid { grid-template-columns: 1fr; }
   .practice-wrap { grid-template-columns: 1fr; gap: 40px; }
-  .partner-card { grid-template-columns: 1fr; }
-  .partner-actions { justify-self: stretch; }
+  .partner-feats { grid-template-columns: 1fr; }
   .people-grid { grid-template-columns: repeat(2, 1fr); }
   .trust-strip { grid-template-columns: repeat(2, 1fr); }
   .trust-item:nth-child(2) { border-right: none; }
@@ -1011,6 +1039,68 @@ footer {
 </head>
 <body>
 
+<!-- Kaya anon-session cookie + landing_visited emission.
+     Runs first so the cookie exists before any other script asks for it.
+     The cookie is non-HttpOnly on purpose — client JS reads it for emission.
+     Cookie attrs are locked in TELEMETRY-SCOPING.md / waitlist/api/_lib/anon-session.js. -->
+<script>
+(function () {
+  var COOKIE = 'kaya_anon_session_id';
+  var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  function readCookie(name) {
+    var parts = document.cookie ? document.cookie.split(';') : [];
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i].trim();
+      var eq = p.indexOf('=');
+      if (eq < 0) continue;
+      if (p.slice(0, eq) === name) {
+        try { return decodeURIComponent(p.slice(eq + 1)); } catch (e) { return p.slice(eq + 1); }
+      }
+    }
+    return null;
+  }
+  function uuidv4() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    // Fallback (older browsers): 16 random bytes, set version/variant bits.
+    var b = new Uint8Array(16);
+    (window.crypto || window.msCrypto).getRandomValues(b);
+    b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+    var h = []; for (var i = 0; i < 16; i++) h.push((b[i] + 0x100).toString(16).slice(1));
+    return h[0]+h[1]+h[2]+h[3]+'-'+h[4]+h[5]+'-'+h[6]+h[7]+'-'+h[8]+h[9]+'-'+h[10]+h[11]+h[12]+h[13]+h[14]+h[15];
+  }
+  var existing = readCookie(COOKIE);
+  if (!existing || !UUID_RE.test(existing)) {
+    var fresh = uuidv4();
+    // Path=/, 1 year, SameSite=Lax, Secure (HTTPS only). NOT HttpOnly.
+    // NOTE: if we ever split surfaces across subdomains (e.g.
+    // app.kayacare.app vs kayacare.app), add `; Domain=.kayacare.app`
+    // here so the join key persists across the split.
+    var secure = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = COOKIE + '=' + fresh + '; Path=/; Max-Age=31536000; SameSite=Lax' + secure;
+    existing = fresh;
+    // Emit landing_visited only on a true first-ever visit (when the
+    // cookie was just minted). Otherwise bots, refreshes, and og-fetchers
+    // would inflate the count on every page load.
+    try {
+      var payload = {
+        event_type: 'landing_visited',
+        anon_session_id: existing,
+        payload: { referrer: document.referrer || '' },
+      };
+      var blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      if (!(navigator.sendBeacon && navigator.sendBeacon('/api/ui-event', blob))) {
+        fetch('/api/ui-event', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+          keepalive: true,
+        }).catch(function () {});
+      }
+    } catch (e) { /* ignore */ }
+  }
+})();
+</script>
+
 <!-- ============ NAV ============ -->
 <header class="nav">
   <div class="container nav-inner">
@@ -1019,7 +1109,7 @@ footer {
       <a href="#why">Why Kaya</a>
       <a href="#how">How it works</a>
       <a href="#practice">Practice mode</a>
-      <a href="/pricing.html">Pricing</a>
+      <a href="#partner">For hospitals</a>
       <a href="#faq">FAQ</a>
     </nav>
     <div class="nav-right">
@@ -1034,7 +1124,7 @@ footer {
   <div class="container hero-grid">
     <div class="hero-copy">
       <span class="kicker">Built for migrant caregivers in German eldercare</span>
-      <h1>The German translator built for <em>healthcare shifts</em>.</h1>
+      <h1>The German translator built for <em>healthcare professionals</em>.</h1>
       <p class="lede">Kaya understands medical vocabulary, dialects, and elderly speech — the German your course didn't cover. Trained on handover language, symptoms, medication, and the words you actually hear at the bedside.</p>
       <div class="hero-cta">
         <a href="/app/signup/" class="btn btn-primary" data-cta="hero">Get started</a>
@@ -1459,15 +1549,34 @@ footer {
 <section id="partner" class="alt">
   <div class="container">
     <div class="partner-card reveal">
-      <div>
+      <header class="partner-head">
         <span class="kicker">For hospitals and care providers</span>
         <h2>Bring Kaya to your <em>whole team</em>.</h2>
-        <p>We work directly with care homes, hospital groups, and staffing agencies to roll Kaya out across shifts — with training, billing, and admin controls tailored to how your organization runs.</p>
-      </div>
-      <div class="partner-actions">
+        <p>Care homes, hospital groups, and staffing agencies use Kaya to reduce clinical miss-risk on handover, onboard international hires faster, and give every caregiver a translator that actually speaks the job.</p>
+      </header>
+
+      <ul class="partner-feats">
+        <li>
+          <h3>Safer handovers</h3>
+          <p>Medical-vocabulary-first translation + dialect and elderly-speech handling. Fewer mistranslations on the words that carry clinical weight — symptoms, medication, dosage timing, pain location.</p>
+        </li>
+        <li>
+          <h3>Faster onboarding for international hires</h3>
+          <p>Practice mode drills the vocabulary of a real shift — handover, ADLs, vitals, emergencies. New hires reach shift-ready German in weeks, not quarters, and lean on Kaya the rest of the time.</p>
+        </li>
+        <li>
+          <h3>Admin + team billing</h3>
+          <p>One invoice for the team, per-caregiver usage, central onboarding and offboarding. Optional custom glossary tuned to your ward — eldercare, ICU, maternity, post-op — so the words that come up in your shifts come up first.</p>
+        </li>
+        <li>
+          <h3>GDPR-native, EU-hosted</h3>
+          <p>No patient names stored by default. Audit-ready logs. Built for German healthcare compliance from day one — not retrofitted. Works on your organisation's approved devices.</p>
+        </li>
+      </ul>
+
+      <div class="partner-cta-row">
         <a href="mailto:partner@kayacare.app?subject=Kaya%20for%20our%20team" class="btn btn-primary" data-cta="partner">Email partner@kayacare.app</a>
-        <a href="/pricing.html" class="btn btn-ghost" data-cta="partner-pricing">See pricing</a>
-        <p class="muted">Typical reply within one working day. We'll scope rollout, training, and billing for your team.</p>
+        <p class="muted">Pilot-first — start with one ward or one shift. Typical reply within one working day.</p>
       </div>
     </div>
   </div>
@@ -1479,7 +1588,7 @@ footer {
     <div class="foot-inner">
       <div class="foot-brand">
         <span class="mark"><span class="dot"></span>Kaya</span>
-        <p class="tag">The German translator built for healthcare shifts. Trained on medical vocabulary, dialects, and elderly speech — for migrant caregivers in German eldercare.</p>
+        <p class="tag">The German translator built for healthcare professionals. Trained on medical vocabulary, dialects, and elderly speech — for migrant caregivers in German eldercare.</p>
         <div style="margin-top: 16px;">
           <span class="gdpr-badge">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>

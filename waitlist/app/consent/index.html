@@ -458,6 +458,59 @@ if (cached && cached.user === authSession.user.id && cached.at) {
 
 document.body.style.visibility = 'visible';
 
+// ============================================================
+// Telemetry — emit consent_started/consent_submitted (Slice B).
+// consent_started fires on page open. consent_submitted fires when the
+// user clicks "Start session" with the form valid.
+// ============================================================
+const KAYA_COOKIE_NAME = 'kaya_anon_session_id';
+const KAYA_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function kayaReadCookie(name) {
+  const parts = document.cookie ? document.cookie.split(';') : [];
+  for (const part of parts) {
+    const p = part.trim();
+    const eq = p.indexOf('=');
+    if (eq < 0) continue;
+    if (p.slice(0, eq) === name) {
+      try { return decodeURIComponent(p.slice(eq + 1)); } catch { return p.slice(eq + 1); }
+    }
+  }
+  return null;
+}
+function kayaUuidv4() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  const b = new Uint8Array(16);
+  (window.crypto || window.msCrypto).getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, x => (x + 0x100).toString(16).slice(1));
+  return `${h[0]}${h[1]}${h[2]}${h[3]}-${h[4]}${h[5]}-${h[6]}${h[7]}-${h[8]}${h[9]}-${h[10]}${h[11]}${h[12]}${h[13]}${h[14]}${h[15]}`;
+}
+function kayaEnsureSessionId() {
+  let sid = kayaReadCookie(KAYA_COOKIE_NAME);
+  if (sid && KAYA_UUID_RE.test(sid)) return sid;
+  sid = kayaUuidv4();
+  const secure = location.protocol === 'https:' ? '; Secure' : '';
+  // NOTE: if we ever split surfaces across subdomains (e.g. app.kayacare.app
+  // vs kayacare.app), add `; Domain=.kayacare.app` here so the join key
+  // persists across the split. Today everything is on a single host.
+  document.cookie = `${KAYA_COOKIE_NAME}=${sid}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+  return sid;
+}
+const ANON_SESSION_ID = kayaEnsureSessionId();
+function emitUiEvent(eventType, payload) {
+  const body = JSON.stringify({
+    event_type: eventType,
+    anon_session_id: ANON_SESSION_ID,
+    payload: payload || null,
+  });
+  const headers = { 'content-type': 'application/json' };
+  if (authSession?.access_token) headers['authorization'] = `Bearer ${authSession.access_token}`;
+  fetch('/api/ui-event', { method: 'POST', headers, body, keepalive: true }).catch(() => {});
+}
+// `consent_started` fires only when the user is genuinely starting a NEW
+// consent flow — not when /app/consent/ shows the existing-session resume
+// banner. The actual emit is deferred until after that check below.
+
 const form         = document.getElementById('consentForm');
 const startBtn     = document.getElementById('startBtn');
 const consentCheck = document.getElementById('consentCheck');
@@ -517,13 +570,17 @@ startBtn.addEventListener('click', () => {
     consentType,
     proxyAgreedBy,
   });
+  // Emit consent_submitted before navigating away. consent_type is the
+  // only payload field — patient initials etc. stay device-local.
+  emitUiEvent('consent_submitted', { consent_type: consentType });
   // Hand off to the translator. The active-session banner will pick up
   // the new state from localStorage on that page's load.
   window.location.href = '/app/';
 });
 
 // If we land here with a session already open, offer to continue or end it
-// instead of forcing a re-consent loop.
+// instead of forcing a re-consent loop. Otherwise, this is a genuine new
+// consent flow — emit `consent_started` once.
 const existing = getSession();
 if (existing) {
   activeBox.innerHTML = `
@@ -546,6 +603,8 @@ if (existing) {
     `;
     setTimeout(() => { activeBox.innerHTML = ''; }, 4000);
   });
+} else {
+  emitUiEvent('consent_started', null);
 }
 
 function escapeHtml(s) {
