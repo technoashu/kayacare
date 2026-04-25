@@ -159,6 +159,9 @@ SDK surfaces error_code on thrown error's .code field (supabase-js v2).
 
   <h1 id="title">Create your <em>Kaya</em> account.</h1>
   <p class="lede" id="lede">Takes about a minute. You'll verify with a code we email you.</p>
+  <p class="confidence-note" style="font-size: 13px; color: var(--ink-mute, #8E8676); margin-top: -6px; margin-bottom: 22px; line-height: 1.55;">
+    Built for medical German — handover phrasing, dialects, and elderly speech, with a hand-curated eldercare glossary and confidence labels you can trust on shift.
+  </p>
 
   <div class="card" id="card">
     <div id="msg" class="msg msg--hidden" role="status" aria-live="polite"></div>
@@ -262,29 +265,6 @@ function showMsg(text, kind = 'info') {
 }
 function clearMsg() { msgEl.className = 'msg msg--hidden'; msgEl.textContent = ''; }
 
-function renderBlocker() {
-  titleEl.innerHTML = `You're on the <em>waitlist</em> for Kaya.`;
-  ledeEl.textContent = '';
-  card.innerHTML = `
-    <div class="blocker">
-      <h2 role="status" tabindex="-1">Account created.</h2>
-      <p>We'll email you the moment your access is ready. No action needed from you right now.</p>
-      <a href="/" class="btn">&larr; Back to kayacare.app</a>
-      <button type="button" id="blockerSignOut" class="link-btn" style="margin-top:16px;">Sign out and use a different account</button>
-    </div>`;
-  const heading = card.querySelector('.blocker h2');
-  if (heading) heading.focus();
-  card.querySelector('#blockerSignOut')?.addEventListener('click', async () => {
-    try { await supabase?.auth.signOut(); } catch {}
-    try {
-      localStorage.removeItem('kaya.onboarded.v1');
-      localStorage.removeItem('kaya.session');
-      localStorage.removeItem('kaya.anon_session_id');
-    } catch {}
-    window.location.replace('/app/signin/');
-  });
-}
-
 // Map Supabase rate-limit / abuse error codes to a friendly, consistent message.
 function mapRateLimitMsg(code) {
   if (code === 'over_email_send_rate_limit' ||
@@ -308,13 +288,7 @@ try {
 
   const { data: { session } } = await supabase.auth.getSession();
   if (session) {
-    const whitelisted = await checkWhitelisted(session.user.id);
-    if (whitelisted) {
-      window.location.replace('/app/');
-    } else {
-      renderBlocker();
-      document.body.classList.add('ready');
-    }
+    window.location.replace('/app/');
   } else {
     document.body.classList.add('ready');
   }
@@ -325,18 +299,18 @@ try {
   signupBtn.disabled = true;
 }
 
-async function checkWhitelisted(userId) {
-  try {
-    const { data: profile } = await supabase
-      .from('users')
-      .select('whitelisted_at')
-      .eq('auth_user_id', userId)
-      .maybeSingle();
-    return !!profile?.whitelisted_at;
-  } catch (err) {
-    console.warn('[kaya] whitelist check failed', err?.message);
-    return false;
-  }
+// Fire-and-forget welcome email on successful signup. CAS-guarded server-side;
+// safe to call whether the user got here via OTP verify or auto-confirm.
+// keepalive:true is critical — we navigate to /app/ right after this, and
+// without keepalive the browser cancels the in-flight fetch on unload, so
+// the request never reaches the server.
+function fireSignupComplete(accessToken) {
+  if (!accessToken) return;
+  fetch('/api/signup-complete', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${accessToken}` },
+    keepalive: true,
+  }).catch(() => {});
 }
 
 // ---------- step 1: create account ----------
@@ -409,9 +383,8 @@ signupForm.addEventListener('submit', async (e) => {
       // though the user never typed a code — the contract is "email is verified,"
       // not "user completed an OTP flow," and we need the funnel signal either way.
       track('signup_email_verified');
-      const whitelisted = await checkWhitelisted(data.session.user.id);
-      if (whitelisted) window.location.replace('/app/');
-      else renderBlocker();
+      fireSignupComplete(data.session.access_token);
+      window.location.replace('/app/');
       return;
     }
 
@@ -472,13 +445,9 @@ verifyForm.addEventListener('submit', async (e) => {
       showMsg('Verified, but we couldn\'t start your session. Try signing in.', 'error');
       return;
     }
-    const whitelisted = await checkWhitelisted(userId);
-    if (whitelisted) {
-      showMsg('Verified. Redirecting…', 'info');
-      setTimeout(() => window.location.replace('/app/'), 300);
-    } else {
-      renderBlocker();
-    }
+    fireSignupComplete(data?.session?.access_token);
+    showMsg('Verified. Redirecting…', 'info');
+    setTimeout(() => window.location.replace('/app/'), 300);
   } catch (err) {
     console.error('[kaya] verifyOtp threw', err);
     showMsg('Couldn\'t verify the code — try again in a moment.', 'error');

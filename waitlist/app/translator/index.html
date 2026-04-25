@@ -656,11 +656,6 @@
   <p class="hint">Voice uses Kaya's server — instant, no downloads. <kbd>⌘</kbd><kbd>↵</kbd> translates typed text.</p>
 
   <div class="output" id="output"></div>
-
-  <p class="footer-note">
-    Voice in and read-aloud are live. Patient workspace is next.<br>
-    <a href="/">Back to kayacare.app</a>
-  </p>
 </div>
 
 <script type="module">
@@ -885,12 +880,11 @@ langMoreBtn.addEventListener('click', () => {
 
 langSearch.addEventListener('input', () => renderLangList(langSearch.value));
 
-mountSessionBanner(document.getElementById('sessionBanner'), {
-  onEndSession: (summary) => {
-    if (!summary) return;
-    alert(`Session ended. ${summary.translationCount} translations recorded on this device.`);
-  },
-});
+// Session banner re-renders to the inactive state when the user ends a
+// session — that IS the feedback. No alert popup; alarming language about
+// "translations recorded on this device" caused unnecessary worry and
+// disrupted shift-flow.
+mountSessionBanner(document.getElementById('sessionBanner'));
 
 /* ==================== Free-tier minutes meter ==================== */
 const MAX_FREE_MINUTES = 30;
@@ -1418,7 +1412,7 @@ function wireCardActions() {
   output.querySelectorAll('.thumb-correction button').forEach(submitBtn => {
     submitBtn.addEventListener('click', () => {
       submitBtn.dataset.state = 'sent';
-      submitBtn.textContent = 'Thanks';
+      submitBtn.textContent = 'Thanks — we use this to improve every translation';
       submitBtn.disabled = true;
     });
   });

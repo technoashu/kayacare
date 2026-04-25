@@ -372,6 +372,29 @@
   }
   .next-btn:hover { background: var(--sage-deep); }
 
+  /* Back-to-dashboard nav. Same shape + position as translator's
+     mode-nav so signed-in pages share one affordance for "exit to
+     dashboard". */
+  .mode-nav {
+    display: inline-flex;
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 20px;
+    font-size: 13px;
+    gap: 2px;
+  }
+  .mode-nav a {
+    padding: 8px 14px;
+    color: var(--ink-soft);
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    border-radius: 8px;
+    text-decoration: none;
+  }
+
   .footer-note {
     margin-top: 36px;
     font-size: 12px;
@@ -394,6 +417,10 @@
       <button type="button" class="signout-btn" id="signOutBtn">Sign out</button>
     </div>
   </div>
+
+  <nav class="mode-nav" aria-label="Navigation">
+    <a href="/app/" class="back-link">← Dashboard</a>
+  </nav>
 
   <div class="score-strip">
     <span><strong>Today:</strong> <span id="scoreToday">0</span></span>
@@ -452,9 +479,6 @@
     </div>
   </div>
 
-  <p class="footer-note">
-    <a href="/app/">← Dashboard</a>
-  </p>
 </div>
 
 <script type="module">

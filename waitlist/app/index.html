@@ -238,34 +238,6 @@
   }
   .signout-btn:hover { color: var(--ink); }
 
-  /* ============ Founding-member sticky banner ============ */
-  .founding-banner {
-    position: sticky; top: 0; z-index: 50;
-    margin: 0 calc(50% - 50vw) 18px;
-    background: linear-gradient(90deg, var(--coral-soft), var(--sage-wash));
-    border-bottom: 1px solid var(--line);
-    padding: 10px 16px;
-    display: flex; align-items: center; gap: 12px;
-    font-size: 14px; line-height: 1.4;
-  }
-  .founding-banner__msg { flex: 1; color: var(--ink-soft); }
-  .founding-banner__msg strong { color: var(--coral-deep); font-weight: 700; letter-spacing: -0.01em; }
-  .founding-banner__cta {
-    background: var(--coral-deep); color: var(--bg-card); text-decoration: none;
-    padding: 6px 14px; border-radius: 999px; font-weight: 600; font-size: 13px;
-    white-space: nowrap; transition: filter 0.15s;
-  }
-  .founding-banner__cta:hover { filter: brightness(1.08); }
-  .founding-banner__close {
-    background: none; border: none; cursor: pointer; color: var(--ink-mute);
-    font-size: 20px; line-height: 1; padding: 0 4px;
-  }
-  .founding-banner__close:hover { color: var(--ink); }
-  @media (max-width: 540px) {
-    .founding-banner { flex-wrap: wrap; padding: 10px 14px; }
-    .founding-banner__msg { flex-basis: 100%; }
-  }
-
   /* ============ Past patient sessions list ============ */
   .past-sessions { margin-top: 28px; }
   .past-sessions__head {
@@ -314,17 +286,6 @@
       <span class="pill-tag">Early POC</span>
       <button type="button" class="signout-btn" id="signOutBtn">Sign out</button>
     </div>
-  </div>
-
-  <!-- Founding-member sticky banner. Shown to free-tier users only.
-       Hidden when paid_at is set on public.users, or when dismissed in
-       this browser session. -->
-  <div id="foundingBanner" class="founding-banner" hidden>
-    <div class="founding-banner__msg">
-      <strong>Lock in €5 lifetime</strong> — Founding member, first 100 seats. No monthly fee ever.
-    </div>
-    <a href="/pricing.html" class="founding-banner__cta">Claim my seat →</a>
-    <button type="button" class="founding-banner__close" id="foundingBannerClose" aria-label="Dismiss">×</button>
   </div>
 
   <!-- Main view (hidden until gates pass; replaced wholesale if blocker fires) -->
@@ -517,8 +478,6 @@ if (!redirecting) {
 
   renderMinutesMeter(Number(profile?.voice_minutes_used || 0));
 
-  renderFoundingBanner({ paid: !!profile?.paid_at });
-
   renderPastSessions();
 }
 
@@ -537,30 +496,13 @@ function renderMinutesMeter(used) {
   usedEl.textContent = used < 1 ? used.toFixed(2) : used.toFixed(1);
   meter.classList.toggle('warn', used >= MAX_FREE_MINUTES * 0.75 && used < MAX_FREE_MINUTES);
   meter.classList.toggle('over', used >= MAX_FREE_MINUTES);
-  ctaEl.hidden = used < MAX_FREE_MINUTES;
+  // Contextual upgrade nudge: show CTA at 75% of free tier (not just at 100%).
+  // Earned by usage — replaces the dismissed dashboard sticky banner.
+  ctaEl.hidden = used < MAX_FREE_MINUTES * 0.75;
 }
 
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-}
-
-// Founding-member banner. Shown to free-tier users; hidden if paid or
-// dismissed (sessionStorage so the nudge returns on next visit).
-function renderFoundingBanner({ paid }) {
-  const banner    = document.getElementById('foundingBanner');
-  const closeBtn  = document.getElementById('foundingBannerClose');
-  if (!banner) return;
-  let dismissed = false;
-  try { dismissed = !!sessionStorage.getItem('kaya.foundingBanner.dismissed'); } catch {}
-  if (paid || dismissed) {
-    banner.hidden = true;
-    return;
-  }
-  banner.hidden = false;
-  closeBtn?.addEventListener('click', () => {
-    try { sessionStorage.setItem('kaya.foundingBanner.dismissed', '1'); } catch {}
-    banner.hidden = true;
-  }, { once: true });
 }
 
 // Past patient sessions — render last 20 from localStorage history.
