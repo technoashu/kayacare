@@ -243,6 +243,53 @@ select public.backfill_onboarding_skips();
 
 ---
 
+## founder-report layout + thresholds
+
+Reference for how the live signals above get arranged into the daily founder report. Folded in from `TELEMETRY-SCOPING.md` (archived 2026-04-26) after the telemetry pipeline shipped.
+
+### decisions locked (do not re-litigate)
+
+- **Headlines (5):** activation rate · fade count · trust gap (3a, with 3b repeat-within-30s in middle as provisional) · paid conversion velocity · momentum today (activations + returners).
+- **Three-layer report:** top (5 headlines + drill-downs) · middle (5 key signals) · bottom (remainder). Each metric lives in exactly one home.
+- **Min-data thresholds:** every headline + drill-down reads `n/a — needs ≥X` instead of misleading `0`.
+- **Translations-before-paid threshold:** 10 (guess, tune at 4 weeks).
+- **`anon_session_id`:** issued on landing page (cookie). Persists across pre-auth + post-auth. (Implementation detail in §7.)
+- **Pipeline health alerting:** report-only at POC. On-demand SQL (`select * from pipeline_health`) for status. No external alerting until DAU > 100. (See §8.)
+- **Confidence-honesty principle:** every event field that could be null says so explicitly (`pending` · `unavailable` · `deferred`). (See §6 + top-of-doc principles.)
+
+### three-layer structure
+
+| layer | contents | purpose |
+|---|---|---|
+| top | 5 headlines + drill-downs | what the founder must see daily |
+| middle | 5 key signals | supporting context, weekly tune-in |
+| bottom | remainder | browseable reference, not surfaced unless asked |
+
+Each metric has exactly one home — no double-counting.
+
+### min-data thresholds
+
+Every headline / drill-down has a minimum sample size. Below the threshold, the slot reads `n/a — needs ≥X` instead of a misleading `0` or `0%`. All values are guesses to be tuned at 4 weeks of real data.
+
+| metric area | threshold |
+|---|---|
+| signups (any signup-derived metric) | ≥ 10 |
+| active users (engagement / fade) | ≥ 5 |
+| translations (quality / repeat-rate) | ≥ 50 |
+| paid users (conversion math) | ≥ 3 |
+| translations-before-paid (should-have-paid cohort) | ≥ 10 per user |
+
+### what stays open (flagged in the report itself)
+
+Honest gaps surfaced *in the report* so the founder isn't reading dressed-up "we don't know":
+
+- **All min-data thresholds above** are guesses. Tune at 4 weeks of real data, then revise this doc + the report. Other domain-specific thresholds (e.g. 20 language taps before language-demand call-out) live in the report itself.
+- **`repeat_within_30s` as a distrust signal** is unproven. Lives in middle layer as provisional. 4-week observation window before promote-or-cut.
+- **`share_intent_proxy`** (bottom-layer 3.4) is speculative. Stays in bottom layer marked as such until a real share button ships and provides ground truth.
+- **Onboarding-skip detection** has a 30-min latency by design (server-side fallback in §7). For a faster signal, add page-lifetime tracking — defer until needed.
+
+---
+
 ## success metrics driven by telemetry
 
 These require the category-6 pipeline to exist before they can be measured:
