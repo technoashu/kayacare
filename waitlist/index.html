@@ -1022,6 +1022,81 @@ footer {
   .foot-brand { grid-column: 1 / -1; }
   .foot-bottom { flex-direction: column; gap: 8px; }
 }
+
+/* ============ pricing section ============ */
+.pricing-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
+  margin-top: 32px;
+}
+.price-card {
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 32px 28px;
+  display: flex; flex-direction: column;
+  position: relative;
+}
+.price-card--featured {
+  border-color: var(--sage);
+  border-width: 1.5px;
+  box-shadow: 0 1px 0 rgba(110, 142, 99, 0.05), 0 8px 24px rgba(110, 142, 99, 0.06);
+}
+.price-tag {
+  position: absolute; top: -12px; left: 24px;
+  background: var(--sage); color: var(--bg-card);
+  font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; padding: 5px 12px; border-radius: 999px;
+}
+.price-card h3 {
+  font-size: 20px; font-weight: 700; letter-spacing: -0.01em;
+  margin-bottom: 6px; color: var(--ink);
+}
+.price-amt {
+  font-size: 38px; font-weight: 800; letter-spacing: -0.02em;
+  color: var(--ink); margin: 14px 0 4px;
+  line-height: 1;
+}
+.price-amt span {
+  font-size: 14px; font-weight: 500; color: var(--ink-mute);
+  letter-spacing: 0; margin-left: 6px;
+}
+.price-sub {
+  font-size: 14px; color: var(--ink-soft);
+  margin-top: 8px; margin-bottom: 4px; line-height: 1.5;
+}
+.price-list {
+  list-style: none; padding: 0; margin: 22px 0 24px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.price-list li {
+  font-size: 14px; line-height: 1.5; color: var(--ink-soft);
+  padding-left: 24px; position: relative;
+}
+.price-list li::before {
+  content: "✓"; position: absolute; left: 0; top: 0;
+  color: var(--sage-deep); font-weight: 700;
+}
+.price-cta {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 13px 18px; border-radius: 12px; font-weight: 600;
+  font-size: 14px; text-decoration: none; cursor: pointer;
+  transition: filter 0.15s, background 0.15s;
+  margin-top: auto;
+}
+.price-cta--primary {
+  background: var(--sage-deep); color: var(--bg-card); border: 1px solid var(--sage-deep);
+}
+.price-cta--primary:hover { filter: brightness(1.08); }
+.price-cta--ghost {
+  background: transparent; color: var(--sage-deep); border: 1px solid var(--line-strong);
+}
+.price-cta--ghost:hover { background: var(--sage-soft); border-color: var(--sage); }
+.price-fineprint {
+  font-size: 12px; color: var(--ink-mute); margin-top: 12px; text-align: center;
+}
+@media (max-width: 720px) {
+  .pricing-grid { grid-template-columns: 1fr; gap: 18px; }
+}
 </style>
 </head>
 <body>
@@ -1096,6 +1171,7 @@ footer {
       <a href="#why">Why Kaya</a>
       <a href="#how">How it works</a>
       <a href="#practice">Practice mode</a>
+      <a href="#pricing">Pricing</a>
       <a href="#faq">FAQ</a>
       <a href="#partner">For hospitals</a>
     </nav>
@@ -1448,6 +1524,55 @@ footer {
   </div>
 </section>
 
+<!-- ============ PRICING ============ -->
+<section id="pricing" class="alt">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="kicker">Simple pricing</span>
+      <h2>Free for life. <em>Or lock it in</em> for €5.</h2>
+      <p>Use Kaya free, forever. If you want unlimited voice + every paid feature we ever ship, lock it in once for €5 — no monthly fee, ever.</p>
+    </div>
+
+    <div class="pricing-grid reveal">
+
+      <!-- Free -->
+      <div class="price-card">
+        <h3>Free</h3>
+        <div class="price-amt">€0 <span>forever</span></div>
+        <p class="price-sub">Everything you need to get through a shift. No credit card.</p>
+        <ul class="price-list">
+          <li>Voice + text translation, DE ↔ EN</li>
+          <li>30 voice minutes (lifetime)</li>
+          <li>Medical glossary built-in (1,000+ eldercare terms)</li>
+          <li>Dialect handling — Bavarian, Swabian, Plattdeutsch</li>
+          <li>Confidence labels on every translation</li>
+          <li>Practice mode</li>
+          <li>Patient sessions (on-device)</li>
+        </ul>
+        <a href="/app/translator/" class="price-cta price-cta--ghost" data-cta="pricing-free">Open the translator →</a>
+      </div>
+
+      <!-- Founding member -->
+      <div class="price-card price-card--featured">
+        <span class="price-tag">Best value</span>
+        <h3>Kaya Founding Member</h3>
+        <div class="price-amt">€5 <span>one-time · lifetime</span></div>
+        <p class="price-sub">Lock in lifetime access — every paid feature we ever ship, included.</p>
+        <ul class="price-list">
+          <li>Everything in Free, with no 30-minute voice cap</li>
+          <li>Founding-price lock — all future paid features at this €5</li>
+          <li>Premium neural voices (ElevenLabs) — when shipped</li>
+          <li>Beta features before public launch</li>
+          <li>Your name in the founding-member list (optional)</li>
+        </ul>
+        <a href="/pricing.html" class="price-cta price-cta--primary" data-cta="pricing-founding">Become a founding member — €5 →</a>
+        <p class="price-fineprint">First 100 seats only · Secure checkout via Paddle · <a href="/refund-policy.html">14-day money-back</a></p>
+      </div>
+
+    </div>
+  </div>
+</section>
+
 <!-- ============ TRUST STRIP ============ -->
 <section class="alt">
   <div class="container">
@@ -1586,8 +1711,8 @@ footer {
         <a href="#why">Why Kaya</a>
         <a href="#how">How it works</a>
         <a href="#practice">Practice mode</a>
+        <a href="#pricing">Pricing</a>
         <a href="/app/translator/">Try the translator</a>
-        <a href="/pricing.html">Pricing</a>
       </div>
       <div class="foot-col">
         <h4>Company</h4>
