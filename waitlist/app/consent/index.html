@@ -521,6 +521,29 @@ const verbalBlock  = document.getElementById('verbalBlock');
 const proxyBlock   = document.getElementById('proxyBlock');
 const activeBox    = document.getElementById('activeSessionBox');
 
+// Resume pre-fill — when the dashboard's resume tile passes patient
+// metadata via query params (?initials=&lang=&gender=&resume=true),
+// pre-populate the form. Consent toggle stays empty — the caregiver
+// MUST verify verbal consent freshly each session per GDPR Art 9.
+// Drops the switch flow from 5 taps + form-typing to ~3 taps + verify.
+const URL_PARAMS = new URLSearchParams(window.location.search);
+const PREFILLED  = ['initials','lang','gender'].some(k => URL_PARAMS.has(k));
+const RESUMED    = URL_PARAMS.get('resume') === 'true' || PREFILLED;
+
+if (URL_PARAMS.get('initials')) {
+  document.getElementById('patientInitials').value =
+    URL_PARAMS.get('initials').slice(0, 12);
+}
+if (URL_PARAMS.get('lang') === 'de' || URL_PARAMS.get('lang') === 'en') {
+  const r = document.getElementById('lang-' + URL_PARAMS.get('lang'));
+  if (r) r.checked = true;
+}
+const _g = URL_PARAMS.get('gender');
+if (_g === 'female' || _g === 'male' || _g === 'non_binary' || _g === 'private') {
+  const radio = document.querySelector(`input[name="patientGender"][value="${_g}"]`);
+  if (radio) radio.checked = true;
+}
+
 function currentConsentType() {
   return document.querySelector('input[name="consentType"]:checked')?.value || 'verbal';
 }
@@ -573,6 +596,13 @@ startBtn.addEventListener('click', () => {
   // Emit consent_submitted before navigating away. consent_type is the
   // only payload field — patient initials etc. stay device-local.
   emitUiEvent('consent_submitted', { consent_type: consentType });
+  // session_started — single-signal POC validation for the patient-as-
+  // homepage redesign. resumed=true if the consent flow was opened from
+  // a dashboard resume tile (any of initials/lang/gender pre-filled, OR
+  // explicit ?resume=true). resumed=false for brand-new patients via the
+  // "+ New" tile or direct nav. Watch the ratio for 1 week / 50 starts:
+  // ≥30% resumed = redesign was the right call; <30% = rethink.
+  emitUiEvent('session_started', { resumed: RESUMED });
   // Hand off to the translator. The active-session banner will pick up
   // the new state from localStorage on that page's load.
   window.location.href = '/app/';

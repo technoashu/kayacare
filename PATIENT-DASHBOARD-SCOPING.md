@@ -74,13 +74,15 @@ Form pre-filled. Caregiver verifies, asks for verbal consent, flips toggle, taps
 
 ---
 
-## decisions to lock with founder before code
+## decisions LOCKED (founder, 2026-04-26)
 
-After the over-engineered version was simplified, only two real decisions remain:
+Both decisions resolved toward maximum simplicity for the POC. Revisit later based on observed behavior.
 
-1. **Active-session conflict on tile-tap.** If there's already an active session with patient A and the caregiver taps "Resume HC", what happens? Two options: (a) auto-end A and start HC, (b) prompt *"End session with A and start with HC?"* one-tap confirm. **Recommendation: (b)** — explicit beats implicit when consent is involved.
+1. **Active-session conflict on tile-tap → just close.** Auto-end the active session and start the new one. No confirm modal at POC. Caregiver clicked the new tile, that IS the intent. Founder: *"in POC just close — later we can relook based on behavior. want to keep the flow super simple in poc stage."*
 
-2. **What to show on each resume tile.** Just initials? Or initials + last-translation-count + relative time ("HC · 12 translations · 14m ago")? **Recommendation: initials + relative time only.** Translation count is internal data that doesn't help the caregiver pick the right patient; recency does.
+2. **Resume-tile content → just the initials.** No relative time, no translation count, no language pill. Founder: *"just the name. keep it simple."*
+
+**The default-is-simple rule for this redesign:** complexity is added *only* in response to observed problems, never pre-emptively. Founder (2026-04-26): *"we can check if users find difficulty in resuming or if there is any conflicting data then that should be a use case to add any layer of complexity. default is simple."* Concrete triggers that earn complexity later: (a) caregivers report difficulty resuming the right patient, (b) two same-initials patients cause real-world data conflicts, (c) telemetry shows a >X% mistake rate on the resume flow. Without one of those signals, the design stays as-shipped.
 
 (Server-side persistence stays out of scope. localStorage-only matches today's posture and the privacy story. V2 if data shows cross-device sync is needed.)
 

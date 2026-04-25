@@ -197,6 +197,8 @@ Append-only log of UI moments — landing visits, picker taps, page views, conse
 | `pricing_viewed` | `/pricing.html` first paint | pricing inline script | `null` (server resolves `auth_user_id` from Bearer if signed in; cohort queries use `auth_user_id IS NOT NULL`) |
 | `consent_started` | `/app/consent/` page load | consent script | `null` |
 | `consent_submitted` | "Start session" click with form valid | consent script | `{ consent_type }` |
+| `session_started` | `startSession()` succeeds on consent submit | consent script | `{ resumed: bool }` — `true` if consent form was opened from a dashboard resume tile (any pre-fill query param present, or `?resume=true`); `false` for brand-new patients. Drives the patient-as-homepage POC validation: ratio of `resumed=true` to total `session_started` events ≥30% over 1 week / 50 starts validates the redesign. |
+| `patient_switch` | resume tile tapped while another session is already active (active is auto-closed before nav, no confirm modal at POC) | dashboard script | `{}` |
 
 **Row columns:** `id, auth_user_id, anon_session_id, event_type, payload, created_at`.
 

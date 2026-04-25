@@ -238,11 +238,13 @@
   }
   .signout-btn:hover { color: var(--ink); }
 
-  /* ============ Past patient sessions list ============ */
+  /* ============ Resume tiles — clickable patient picker ============ */
+  /* POC scope (founder, 2026-04-26): just initials, no recency, no count.
+     Click auto-closes active session and navigates to consent pre-filled. */
   .past-sessions { margin-top: 28px; }
   .past-sessions__head {
     display: flex; align-items: baseline; justify-content: space-between;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
   }
   .past-sessions__title {
     font-size: 13px; font-weight: 600; color: var(--ink-mute);
@@ -253,28 +255,27 @@
     color: var(--ink-mute); font-size: 12px; text-decoration: underline;
     text-underline-offset: 2px;
   }
-  .past-sessions__list { list-style: none; padding: 0; margin: 0; }
-  .past-sessions__row {
-    display: flex; align-items: center; gap: 10px;
-    padding: 10px 12px; border-radius: 10px;
-    background: var(--bg-card); border: 1px solid var(--line);
-    margin-bottom: 6px;
-    font-size: 13.5px;
+  .past-sessions__tiles {
+    display: flex; flex-wrap: wrap; gap: 10px;
   }
-  .past-sessions__initials {
-    flex: 0 0 auto;
-    background: var(--sage-soft); color: var(--sage-deep);
-    width: 32px; height: 32px; border-radius: 50%;
+  .resume-tile {
     display: inline-flex; align-items: center; justify-content: center;
-    font-weight: 700; font-size: 12.5px; letter-spacing: 0.02em;
+    min-width: 60px; height: 52px; padding: 0 18px;
+    background: var(--bg-card); border: 1px solid var(--line);
+    border-radius: 14px; cursor: pointer;
+    font-family: var(--jakarta);
+    font-size: 15px; font-weight: 700; letter-spacing: 0.02em;
+    color: var(--sage-deep);
+    text-decoration: none;
+    transition: background 0.15s, border-color 0.15s, transform 0.05s;
   }
-  .past-sessions__main { flex: 1; min-width: 0; }
-  .past-sessions__meta { color: var(--ink-mute); font-size: 12.5px; }
-  .past-sessions__when { color: var(--ink-mute); font-size: 12.5px; flex-shrink: 0; }
-  .past-sessions__empty {
-    color: var(--ink-mute); font-size: 13px; font-style: italic;
-    padding: 8px 4px;
+  .resume-tile:hover { background: var(--sage-soft); border-color: var(--sage); }
+  .resume-tile:active { transform: scale(0.98); }
+  .resume-tile--new {
+    color: var(--ink-mute); font-weight: 600; font-size: 13px;
+    background: transparent; border-style: dashed;
   }
+  .resume-tile--new:hover { color: var(--sage-deep); border-color: var(--sage); border-style: solid; }
 </style>
 </head>
 <body>
@@ -330,20 +331,24 @@
       <a id="mmCta" href="/pricing.html" class="minutes-meter__cta" hidden>Upgrade</a>
     </div>
 
-    <!-- Past patient sessions — last 20 from localStorage. Hidden when empty. -->
+    <!-- Resume tiles — patient picker. Clicking a tile auto-closes any
+         active session (per founder direction "in POC just close") and
+         navigates to /app/consent/ with patient metadata pre-filled.
+         Hidden when no history. Always shows + new patient tile when
+         visible. -->
     <div id="pastSessions" class="past-sessions" hidden>
       <div class="past-sessions__head">
-        <span class="past-sessions__title">Past sessions</span>
+        <span class="past-sessions__title">Continue with</span>
         <button type="button" class="past-sessions__clear" id="pastSessionsClear">Clear history</button>
       </div>
-      <ul class="past-sessions__list" id="pastSessionsList"></ul>
+      <div class="past-sessions__tiles" id="pastSessionsList"></div>
     </div>
   </div>
 </div>
 
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountSessionBanner, getSessionHistory, clearSessionHistory, formatDuration } from '/app/session.js';
+import { mountSessionBanner, getSessionHistory, clearSessionHistory, getSession, endSession } from '/app/session.js';
 
 const ONBOARDED_CACHE_KEY = 'kaya.onboarded.v1';
 const MAX_FREE_MINUTES = 30;
@@ -505,8 +510,10 @@ function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 }
 
-// Past patient sessions — render last 20 from localStorage history.
-// Hidden when empty so a fresh user doesn't see an awkward dead block.
+// Resume tiles — patient picker. POC scope: just initials. Click auto-
+// closes any active session and navigates to /app/consent/ with patient
+// metadata pre-filled from history (initials, lang, gender). Hidden
+// when no history.
 function renderPastSessions() {
   const wrap = document.getElementById('pastSessions');
   const list = document.getElementById('pastSessionsList');
@@ -514,28 +521,58 @@ function renderPastSessions() {
   if (!wrap || !list) return;
 
   const items = getSessionHistory();
-  if (!items.length) {
+
+  // Top 3 most-recent patients, deduplicated by initials (most recent
+  // wins). Same initials → same patient from caregiver's POV per the
+  // simplified design (no UUID; initials are the join key).
+  const seen = new Set();
+  const tiles = [];
+  for (const s of items) {
+    const init = (s.patientInitials || '').trim();
+    if (!init) continue;
+    const key = init.toUpperCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    tiles.push(s);
+    if (tiles.length >= 3) break;
+  }
+
+  if (!tiles.length) {
     wrap.hidden = true;
     return;
   }
   wrap.hidden = false;
 
-  list.innerHTML = items.map(s => {
+  const tilesHtml = tiles.map(s => {
     const initials = (s.patientInitials || '').toUpperCase().slice(0, 3) || '·';
-    const dur = formatDuration(s.durationMs || 0);
-    const count = s.translationCount || 0;
-    const lang  = (s.patientLang || '').toUpperCase();
-    const when  = relativeWhen(s.endedAt || s.startedAt || Date.now());
-    return `
-      <li class="past-sessions__row">
-        <span class="past-sessions__initials">${escapeHtml(initials)}</span>
-        <div class="past-sessions__main">
-          <div>${escapeHtml(s.patientInitials || 'session')}${lang ? ` · ${escapeHtml(lang)} speaker` : ''}</div>
-          <div class="past-sessions__meta">${dur} · ${count} ${count === 1 ? 'translation' : 'translations'}</div>
-        </div>
-        <span class="past-sessions__when">${escapeHtml(when)}</span>
-      </li>`;
+    const params = new URLSearchParams();
+    if (s.patientInitials) params.set('initials', s.patientInitials);
+    if (s.patientLang)     params.set('lang',     s.patientLang);
+    if (s.patientGender)   params.set('gender',   s.patientGender);
+    params.set('resume', 'true');
+    return `<button type="button" class="resume-tile" data-resume-href="/app/consent/?${params.toString()}">${escapeHtml(initials)}</button>`;
   }).join('');
+
+  // "+ New" tile always at the end so the caregiver can start fresh
+  // even when an active session is on (the inactive sessionBanner only
+  // shows when there's no current session).
+  const newTileHtml = `<a href="/app/consent/" class="resume-tile resume-tile--new">+ New</a>`;
+
+  list.innerHTML = tilesHtml + newTileHtml;
+
+  // Click handler: auto-end any active session, emit patient_switch
+  // (telemetry — validates the rounds-fit assumption), navigate.
+  list.querySelectorAll('.resume-tile[data-resume-href]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const href = btn.dataset.resumeHref;
+      const active = getSession();
+      if (active) {
+        emitUiEvent('patient_switch', {});
+        endSession();
+      }
+      window.location.assign(href);
+    });
+  });
 
   clr?.addEventListener('click', () => {
     if (!confirm('Clear past patient session history? This cannot be undone.')) return;
@@ -544,17 +581,32 @@ function renderPastSessions() {
   }, { once: true });
 }
 
-function relativeWhen(ts) {
-  const diffMs = Date.now() - ts;
-  if (diffMs < 60_000)        return 'just now';
-  const m = Math.floor(diffMs / 60_000);
-  if (m < 60)                 return `${m}m ago`;
-  const h = Math.floor(m / 60);
-  if (h < 24)                 return `${h}h ago`;
-  const d = Math.floor(h / 24);
-  if (d < 7)                  return `${d}d ago`;
-  const date = new Date(ts);
-  return `${String(date.getDate()).padStart(2,'0')} ${date.toLocaleString('en-US', { month: 'short' })}`;
+// Inline ui_event emitter — best-effort, returns 202. Same payload
+// shape as the cookie-issuance scripts on landing/pricing/consent.
+function emitUiEvent(eventType, payload) {
+  try {
+    const sid = readKayaCookie('kaya_anon_session_id') || (window.crypto && crypto.randomUUID ? crypto.randomUUID() : null);
+    if (!sid) return;
+    fetch('/api/ui-event', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ event_type: eventType, anon_session_id: sid, payload: payload || {} }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch { /* never break the page on telemetry failure */ }
+}
+
+function readKayaCookie(name) {
+  const parts = document.cookie ? document.cookie.split(';') : [];
+  for (const p of parts) {
+    const trimmed = p.trim();
+    const eq = trimmed.indexOf('=');
+    if (eq > 0 && trimmed.slice(0, eq) === name) {
+      try { return decodeURIComponent(trimmed.slice(eq + 1)); }
+      catch { return trimmed.slice(eq + 1); }
+    }
+  }
+  return null;
 }
 </script>
 
