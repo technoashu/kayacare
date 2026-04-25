@@ -29,7 +29,7 @@ Status markers:
 - ⬜ **Back-translation confidence check** — translate DE→EN, back-translate EN→DE with second model, flag low confidence on divergence. Catches "Fieber → fire" class of errors that LLM self-reported confidence misses.
 - ⬜ Server-side validators: glutanimate DE/EN wordlists + ICD-10-GM for "is this output a known medical term?" check
 - ✅ Low-confidence "not sure" flag: 4-tier pills (Confident / Review / Verify / Double-check) in `/app/index.html:630`
-- ⬜ **Thumbs up/down on every translation** (low-friction UX — tiny icon pair below output, thumbs-down opens an optional inline "what should it have said?" field)
+- ✅ **Thumbs up/down on every translation** (low-friction UX — tiny icon pair below output, thumbs-down opens an optional inline "what should it have said?" field). Shipped 2026-04-26 on translator's featured card. Inline correction text stays local per metadata-only principle.
 - ⬜ Copy button on output
 - ⬜ WhatsApp / email share buttons on output
 
@@ -114,14 +114,10 @@ These are in the scoping doc but explicitly deferred:
 - ≥ 10% of users try practice mode twice
 
 ### translation quality (telemetry-driven)
-These require the telemetry pipeline — see below.
 
-- **User thumbs-up rate ≥ 80%** — per-translation signal
-- **Low-confidence flag rate ≤ 15%** — if higher, our engine + glossary aren't covering the input well
-- **Back-translation divergence within threshold on ≥ 90% of translations** — semantic-similarity check between DE→EN and EN→DE round-trip
-- **Repeat-within-30-seconds rate ≤ 5%** — when caregivers re-translate nearly the same phrase quickly, it's a distrust signal
-- **Fallback engine hit rate < 10%** — primary (Gemini) should be handling most traffic; high fallback rate means primary is struggling
-- **Self-reported accuracy vs Google Translate** (from original scope) — requires showing both translations side-by-side; see open question
+The quality metrics (thumbs-up rate, low-confidence flag rate, back-translation divergence, repeat-within-30s, fallback hit rate, Google-Translate self-compare) all depend on the translation-events telemetry pipeline, which isn't built yet.
+
+**Target thresholds + full metric list live in `TELEMETRY.md`** — don't duplicate them here.
 
 ### practice
 - Median flashcard score ≥ 70 after 10 attempts (signal that the practice mode is actually teachable)
@@ -144,39 +140,7 @@ These are the "nagging issues" to fix before GTM:
 
 ## telemetry
 
-### principle
-- **Metadata-only by default.** Every translation emits a content-free event with: session ID (anonymous), engine used, confidence tier, back-translation divergence score, glossary hit count, timestamp. No translation text, no transcription text, no patient nickname.
-- **Content-level data is opt-in only.** A "help improve Kaya" toggle in settings (off by default) unlocks full transcription + translation capture. Used to grow the hand-curated glossary and catch systematic failure modes over time.
-- **Retention:** metadata events kept 180 days. Opt-in content events kept 365 days. User can delete all data via account settings (GDPR right to erasure).
-
-### confidence honesty principle
-When a quality signal can't be produced (offline, rate-limited, engine crash, etc.), the UI says so. It does **not** silently show a translation with no confidence badge — that reads as "we trust this," which is a lie if we haven't checked. States:
-- `pending` — check will run when connection returns (offline mode, V2)
-- `unavailable` — engine returned no confidence (e.g., MyMemory fallback — already handled today as "Backup translator — double-check")
-- `deferred` — we'll retroactively update the badge when the check completes
-
-### pipe (option A — thin, queryable, no dashboard yet)
-- Each translation response from `/api/voice-translate.js` returns a unique `event_id`. Client stores it with the rendered translation so thumbs/share actions can link back.
-- `POST /api/telemetry` endpoint (Vercel function) — accepts event payload, writes to Supabase `translation_events` table. *Not yet built.*
-- Supabase row-level security: events readable only by admin role (us), never by users.
-- **Queryable from day one** via Supabase SQL editor + `psql`. No dashboard UI in POC — we can run SELECT queries to answer "what's our thumbs-up rate this week."
-- Aggregation + dashboards: deferred until we have enough data to warrant them.
-
-### POC checklist for telemetry
-- ✅ `public.signin_events` table — signup/signin funnel telemetry
-- ✅ `/api/signin-event` endpoint — signup/signin event capture
-- ✅ `public.signin_funnel` view — drop-off rates per step
-- ✅ `public.practice_attempts` table + `public.practice_totals` view — per-card practice scoring
-- ✅ `/api/practice-record` endpoint — writes practice attempts
-- ⬜ Supabase `translation_events` table + row-level security + sane indexes (session_id, timestamp, confidence_tier)
-- ⬜ `/api/voice-translate.js` returns `event_id` on every translation
-- ⬜ `/api/telemetry.js` endpoint
-- ⬜ Client event emission on translate, thumbs, share, practice-after-fail
-- ⬜ Thumbs up/down UI on translator page
-- ⬜ "Help improve Kaya" opt-in toggle in settings (default OFF)
-- ⬜ Delete-my-data flow (GDPR)
-
-**Deferred (not POC):** weekly aggregation job, admin dashboard, auto-alerting. Just SQL for now.
+Moved to **`TELEMETRY.md`** — principles, categories (auth funnel, signup metrics, practice attempts, payments, waitlist lifecycle, translation events), success metrics, canonical SQL queries, and the recipe for adding a new event.
 
 ---
 
@@ -210,7 +174,7 @@ Cadence: every 2 weeks, or before any release.
 6. **Release** — new app version. Log what changed in release notes + in `PIPELINE.md` decision log.
 
 ### POC checklist for quality loop
-- ⬜ Thumbs UI on translator page (see translation core)
+- ✅ Thumbs UI on translator page (see translation core) — shipped 2026-04-26 with `/api/telemetry` + `translation_events` table
 - ⬜ Initial 150-phrase gold standard (`/eval/gold-standard.tsv`) — **needs a native DE eldercare reviewer**
 - ⬜ `/eval/run.js` batch eval script
 - ⬜ First clustered review of user feedback (after we have 2 weeks of usage)

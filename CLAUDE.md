@@ -20,3 +20,56 @@ To update the handbook later, the user re-runs:
   curl -fsSL https://raw.githubusercontent.com/GrowthX-Club/ai-weekender-handbook/main/install.sh | bash
 
 Writing style for this project: lowercase headings, direct, no corporate tone.
+
+---
+
+# engineering process — must follow
+
+These rules are load-bearing. Re-read them at the start of every session. Violating them has cost this project real time and real money.
+
+## the process
+
+**Discuss before building.** Ask clarifying questions first, never assume. Write a scoping doc before code.
+
+**Scoping doc has two parts.** Part 1 is the full picture — what we're trying to achieve end-to-end. Part 2 is a small POC to verify assumptions against real data and real systems. Learnings from the POC go back into the doc, then we scale up. Don't skip the POC just because the plan "seems obvious."
+
+**Research before designing.** The answer is usually already in the codebase — grep before you design. Don't guess at rate limits, API behavior, or platform constraints. **Also grep `~/.claude/…/memory/feedback_platform_gotchas.md` before writing code for any platform already listed there** (Paddle, Supabase, Vercel, Resend, ElevenLabs, Sarvam). We have paid for those learnings once; don't pay again.
+
+**Understand the system before touching it.** Verify project structure, deployment targets, configs, access, and permissions upfront. Map every API call to its required scope. Tell the user everything they need before they start.
+
+**Store all incoming data, never filter.** Every field, every piece of metadata. Filtering at ingestion loses information permanently.
+
+**Dump the full schema before the first query.** Incremental discovery multiplies rework.
+
+**DB is the source of truth.** For long-running pipelines, design three independent persistence layers — authoritative store, per-item checkpoint, derived view regenerated on a timer. Never hold state in process memory.
+
+**Telemetry per feature.** Every feature scoping doc must include a "Telemetry" section before merge. For each new user-facing surface or action, list: event name, when fired, payload schema, retention category, expected baseline volume, and which report metric it powers (or "ad-hoc reference only"). Pre-merge checklist: row added to `TELEMETRY.md`, new event source registered in `pipeline_health` view, first event firing verified in dev/staging (not just "endpoint returns 202"). If a feature reuses existing events, say so explicitly — don't silently rely on them. **The report can't catch what we don't emit.**
+
+## the build path (non-trivial work)
+
+Non-negotiable for anything bigger than a one-line fix:
+
+1. **Plan** — what each subagent builds, which files they touch, acceptance criteria.
+2. **3 build subagents in parallel**, each owning an independent slice. One multi-tool-call message.
+3. **3 review subagents in parallel** after builds return. Each reviews a slice against the brief and hunts for regressions, spec violations, edge cases.
+4. **Fix all findings** — blockers, should-fixes, nits. Don't defer.
+5. **Second review pass** with "decisions already made: X, Y, Z — don't re-litigate" framing. Pass two reliably finds 1-2 more issues pass one missed because it sees the fixed code.
+6. **Ship.**
+
+**Coordinate, don't code.** Parallelize by scoping and deploying agents. Stay free to make decisions. The review subagent is the safety net — no plan-approval gates needed.
+
+## quality bar
+
+**Think from the user's seat.** Before coding, write one sentence: *"the user sees ___."* If the answer is a DB id, blank page, or internal format — the design is wrong before a line of code.
+
+**When cloning a product, use the original first.** Open it, observe, map every detail. Reference is the spec, not your memory of it.
+
+**Verify with your own eyes.** Build passing isn't the bar — a human looking at it without wincing is. Use playwright/browser tools for any UI feature.
+
+**Fix root causes, not symptoms.** Reproduce the exact failing scenario end-to-end before pushing a fix.
+
+## after shipping
+
+`learnings.md` at repo root. **Process failures first** — what did we do first vs. what should we have done first. Not a changelog. Cross-project learnings go in central memory.
+
+Post-ship trio (parallel subagents): append process learnings, commit the scope doc via its own docs PR, author NRQL monitoring queries for any custom events.

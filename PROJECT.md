@@ -2,7 +2,43 @@
 
 > **Read this first in every session.** Update it when we ship a milestone or change scope.
 > If something here disagrees with the code, the code wins — fix this doc.
-> Last updated: 2026-04-25 (evening)
+> Last updated: 2026-04-26 (telemetry pipeline shipped + GTM next)
+
+---
+
+## 🟢 next up when we return — GTM
+
+Kaya is live, pricing is €5 one-time, welcome emails auto-fire, and the whitelist gate is gone. Product side is ready. **The immediate next task is distribution — driving real signups and founding-member conversions.**
+
+**Rubric state (Revenue track, 176 base):** ~70 pts as of break. See `SUBMISSION.md` for the three rubric sections that were just upgraded (Right to Win → L4, Moat → L4, Pain → L3).
+
+**Constraint confirmed on 2026-04-25:** the staffing-partner blast to their candidate pool — the highest-yield single move — is **not happening**. Ceiling without that corporate channel is ~100–125 / 176, not the 150–165 we discussed if Move 1 had fired. Moves below are re-ranked for that reality.
+
+**GTM — revised top 5 moves, by points-per-hour:**
+
+1. **Founder LinkedIn post** — the unfair advantage isn't gone, just now personal instead of corporate. Ashish has Multiplier (99-country operator bg) + cross-border staffing-corridor advisory (COO-confirmed language-is-primary-churn). A 150-word founder post on his own profile gets domain-authority reach without needing anyone else to press send. Primary distribution move now.
+2. **Direct WhatsApp to individual contacts** — not a corporate blast, but 1:1 messages to known caregivers, nursing-school contacts, and specific people at staffing partners (non-official outreach). High conversion rate, warm recipients.
+3. **Facebook + Reddit broadcast** — *Indian Nurses in Germany*, *Filipino Caregivers Deutschland*, *Pflegekräfte International*, r/germany + r/nursing international threads. Personal-voice post, single link.
+4. **3 caregiver interviews from the 15-member waitlist** — unlocks pain severity L3 → L4 (+4 pts), adds real caregiver quotes to `SUBMISSION.md`. Founder owns the outreach.
+5. **L5 product polish + dashboard CTA banner** — auto-demo translation on first translator load (*Frau Schmidt hat Atemnot* → audio + confidence dot + medical pills, before user touches mic), plus sticky *"Lock in €5 lifetime — first 100 seats"* banner on `/app/` dashboard (hidden when `paid_at` is set). +8 pts from product quality L4→L5. Drives €5 conversions from existing signups — adds revenue-generated pts.
+
+**Sequence for 24 hours (no Move 1 corporate blast):**
+
+1. **Hour 0–1** (you): write the LinkedIn post, WhatsApp 5 waitlist members for 15-min interview calls. **(me)**: start L5 first-use auto-demo + dashboard €5 banner.
+2. **Hour 1–4** (you): LinkedIn goes live, run the interviews that said yes, check signups via `select count(*) from public.users`. **(me)**: deploy banner + auto-demo + founding-member # in welcome email.
+3. **Hour 4–8** (you): Facebook group posts (one per 20 min) + Reddit. **(me)**: on call for bugs.
+4. **Hour 8–10** (you): DM triage, update `SUBMISSION.md` with interview quotes.
+5. **Hour 10–18**: sleep.
+6. **Hour 18–20** (you): second round LinkedIn re-share / comment bump, additional WhatsApp outreach, second interview batch if needed.
+7. **Hour 20–23** (you): paste SQL outputs into `SUBMISSION.md`, verify every L4+ claim has evidence attached. **(me)**: final deploy + link-check.
+8. **Hour 23–24** (you): submit.
+
+**Founder-owned blockers:**
+- LinkedIn post draft + press publish (Move 1).
+- WhatsApp 5 waitlist members to line up 15-min interview calls (Move 4).
+- Paste SQL outputs into `SUBMISSION.md` before submitting.
+
+**Parked / dropped:** staffing-partner corporate blast — not happening this sprint.
 
 ---
 
@@ -16,13 +52,13 @@ Kaya is a real-time **German ⇄ English translation web app for caregivers** wo
 
 Migrant caregivers in Germany — imported from India, Philippines, Indonesia, Morocco, Tunisia, Latin America, Hungary, Poland, Brazil. They assist doctors and nurses at home visits or in hospital facilities. Generally young, often in a ladder role. They've taken German courses but struggle with medical vocabulary, regional dialects, and elderly speech patterns. Mobile-web users, often one-handed, mid-shift.
 
-Google Translate fails them because it has no medical context, no dialect handling, and no patient-level workflow. See `RESEARCH.md` for the persona in full, workforce context, and competitive detail.
+Google Translate fails them because it has no medical context, no dialect handling, and no patient-level workflow. See `RESEARCH.md` for persona + workforce context, and `COMPETITORS.md` for deep-dive teardowns of direct competitors (Care to Translate etc.).
 
 ---
 
 ## pricing + business model
 
-Freemium: free tier (30 voice minutes / month) → **€2/month** upgrade once retention is proven. **€29/year founding-member plan** for early supporters. Paddle handles checkout. No credit-card trial gating — the whole app is usable on the free tier.
+Freemium: free tier (30 voice minutes / month) → **€2/month** upgrade once retention is proven. **€5 one-time founding-member plan** for the first 100 early supporters (pricing under review). Paddle handles checkout. No credit-card trial gating — the whole app is usable on the free tier.
 
 ---
 
@@ -32,26 +68,34 @@ As of 2026-04-25 evening, Kaya is **live at https://kayacare.app with real paid 
 
 **what's shipped + working today:**
 - Auth (email + password + forgot-password with recovery-link auto-jump)
-- Hard whitelist gate; waitlist members auto-whitelist on signup via DB trigger
+- **Whitelist gate removed** (2026-04-25 late evening) — Kaya is openly available post-launch. `public.users.whitelisted_at` column kept for history, no code enforces it. Signed-in + onboarded = dashboard access.
 - Post-login dashboard at `/app/`, translator at `/app/translator/`, practice v2 at `/app/practice/` (flip-card + server-persisted scores)
-- Onboarding with skip-for-now; signin drop-off telemetry table + funnel view
+- Onboarding with skip-for-now; **English pre-selected** as primary language; "Continue to Kaya" button. Signin drop-off telemetry table + funnel view.
 - Output language picker v2 (English + German featured pills + searchable rest)
 - Sarvam TTS (primary) + ElevenLabs fallback
-- Paddle live checkout + signed webhook → `paid_at` / `paid_tier` on `public.users`
+- **Paddle live checkout at €5** (price ID `pri_01kq061avbptx7kjmgxyd6jkge`). Signed webhook → `paid_at` / `paid_tier` on `public.users`.
 - Pricing page paid-state (signed-in paid users see "You're a founding member")
-- Welcome email via Resend on first successful translation (CAS-guarded dedupe)
-- Waitlist blast endpoint (secret-gated, idempotent via `blast_sent_at`)
-- Landing page redesigned: healthcare-specialist positioning, "Get started" CTA, partner section (`partner@kayacare.app`), GDPR badge
-- Resend SMTP routing for Supabase Auth emails; branded "tap here to continue" email template
+- **Plain-person welcome email** (from *"Ashish Verma" <hello@kayacare.app>*, subject *Welcome to Kaya!*) fires on signup-verify via `/api/signup-complete` — CAS-guarded + `await`-corrected for Edge runtime. Lands in Gmail Primary.
+- **`/api/admin-backfill-welcome`** endpoint — secret-gated, CAS-guarded sweep for any `public.users` row with `welcome_email_sent_at IS NULL`. Manual one-shot + fallback.
+- **Plain-person waitlist blast** (same `Ashish Verma` From, rewritten copy, List-Unsubscribe-Post header)
+- **OTP + password-reset templates stripped** to plain text + monospace code (Supabase Auth → Email Templates). SMTP sender name set to `Ashish Verma`. DMARC live on `kayacare.app`.
+- Landing page: **healthcare professionals** positioning throughout (hero/meta/footer), "For hospitals" nav link → #partner section with 4 value-prop cards. "Get started" CTA. GDPR badge.
+- Confidence label moved bottom-right of translation card, 3-tier `confident / likely / uncertain` with coloured dot.
+- Session banner label: "No active **patient** session" (was just "No active session")
+- Signin page shows **"already signed in"** card (continue / switch account) instead of silently redirecting to `/app/`
+- Email aliases live on Cloudflare Email Routing: `hello@`, `partner@`, `legal@kayacare.app` → forward to `ashish.an.verma@gmail.com`
+- **Telemetry pipeline shipped (2026-04-26)** — `translation_events` + `ui_events` tables, `/api/telemetry` + `/api/ui-event` endpoints, `kaya_anon_session_id` cookie issued on landing, thumbs UI on translator featured card with optional inline correction, derived views (`user_lifecycle_state`, `voice_meter_warm`, `should_have_paid`), `pipeline_health` heartbeat, `event_insert_errors` capture. Confidence honesty enum (`pending` / `unavailable` / `deferred`) live. Cascade-fail emits `translation_failed` so trust-gap doesn't lie about reliability. Backs the founder report (5 headlines + 5 key signals + browseable bottom). Build brief archived at `archive/TELEMETRY-SCOPING-2026-04-26.md`; live state in `TELEMETRY.md` §6/§7/§8; operational queries in `waitlist/supabase/monitoring.sql`. Production smoke (commit 76a32df) verified end-to-end on `kayacare.app`.
 
 **what's still open (prioritized):**
-- `partner@kayacare.app` alias — needs to be set up in Cloudflare Email Routing or host
-- Back-translation confidence check
+- **GTM distribution push** — see "next up" section at top.
+- Back-translation confidence check (pairs with `confidence_tier='pending'` → retroactive `confident`/`uncertain` update)
 - Server-side medical-term validators (glutanimate + ICD-10-GM)
-- Thumbs up/down on translation output
-- WhatsApp / email share buttons on output
+- WhatsApp / email share buttons on output (`shared` event_type already in enum, ready to wire)
 - Gold-standard eval dataset (native-DE reviewer required)
 - Scale glossary from 93 → ~1000 via MeSpEn filtered
+- L5 product polish: auto-demo on first translator visit, "founding member #N" welcome text
+
+**60-min idle logout:** parked, dropped from POC scope (2026-04-25).
 
 ---
 
@@ -59,7 +103,7 @@ As of 2026-04-25 evening, Kaya is **live at https://kayacare.app with real paid 
 
 Priorities beyond the POC checklist in `POC.md`:
 
-1. **Translation quality loop** — ship thumbs UI + build the gold-standard eval set + wire the `/api/telemetry` endpoint. Without this we can't tell a regression from noise.
+1. **Translation quality loop** — telemetry pipe + thumbs UI + `/api/telemetry` shipped 2026-04-26. Remaining: gold-standard eval set (needs native-DE eldercare reviewer) + back-translation confidence check (retroactively flips `pending` → `confident`/`uncertain` via the deferred-update path). Without these we can't tell a regression from noise.
 2. **Medical-term validation** — back-translation confidence check + glutanimate/ICD-10-GM validators. Catches the "Fieber → fire" class of error that LLM self-reported confidence misses.
 3. **Glossary scale-up** — 93 → ~1000 pairs via filtered MeSpEn. Plan in `PIPELINE.md`.
 4. **Feature gating on `paid_at`** — app features currently aren't gated; pricing page hides the CTA but that's it. Close the loop for real monetisation.
@@ -72,8 +116,10 @@ Priorities beyond the POC checklist in `POC.md`:
 - [`POC.md`](./POC.md) — POC scope, checklist, success metrics, telemetry, quality improvement loop
 - [`POC-USER-STORIES.md`](./POC-USER-STORIES.md) — screen-by-screen user flows (US-1 through US-12)
 - [`API.md`](./API.md) — endpoint reference for `/waitlist/api/*`
+- [`TELEMETRY.md`](./TELEMETRY.md) — what we measure, tables + views, event categories, canonical SQL queries
 - [`DESIGN.md`](./DESIGN.md) — design system (typography, palette, components) + page inventory
-- [`RESEARCH.md`](./RESEARCH.md) — persona, pain evidence, competitive, SOM math, open research questions
+- [`RESEARCH.md`](./RESEARCH.md) — persona, pain evidence, SOM math, open research questions (high-level competitive notes only — deep dives live in `COMPETITORS.md`)
+- [`COMPETITORS.md`](./COMPETITORS.md) — per-competitor teardowns (features, UX, gaps, Kaya openings). Refer here when sizing a feature against a named competitor, writing GTM copy that positions against one, or deciding if a differentiator is actually differentiated.
 - [`PIPELINE.md`](./PIPELINE.md) — engineering decision log (STT, translation, glossary, TTS, payment)
 - [`SUBMISSION.md`](./SUBMISSION.md) — GrowthX AI Weekender submission evidence
 - [`learnings.md`](./learnings.md) — per-session retrospectives

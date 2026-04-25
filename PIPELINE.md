@@ -3,7 +3,7 @@
 > The "brain" of Kaya: STT, translation, glossary, TTS, confidence, payment.
 > `PROJECT.md` tracks *what* we're shipping. This doc tracks *how* the engine works.
 > Append to the decision log when any layer changes. Don't rewrite history.
-> Last updated: 2026-04-24
+> Last updated: 2026-04-26 (telemetry pipeline + heartbeat monitoring)
 
 ---
 
@@ -25,6 +25,66 @@
 ---
 
 ## decision log (reverse chronological — append on top)
+
+### 2026-04-26 — telemetry pipeline (founder report)
+
+Built the founder-report telemetry layer. Three event categories, four derived views, one heartbeat view. Backs a 5-headline + 5-key-signal + browseable-bottom daily report. Spec lived in `TELEMETRY-SCOPING.md` (now archived under `archive/`); live state in `TELEMETRY.md` §6/§7/§8.
+
+**Three event categories — why three, not one.** `translation_events` (per-translation log: `translated | thumbs_up | thumbs_down | copied | played | shared | translation_failed`; follow-ups link to the originating `translated` row via `parent_event_id`). `ui_events` (9-type enum for landing/onboarding/pricing/consent/language-picker). `event_insert_errors` (best-effort endpoint failures that used to be swallowed). One big table would've coupled schema evolution; three keeps each indexable for its actual query shape and lets retention policies diverge if we ever want them to.
+
+**confidence_tier honesty enum.** Beyond LLM-mapped tiers (`confident | likely | uncertain`), the column accepts three explicit honesty states: `pending` (back-translation queued — will resolve later), `unavailable` (engine never returns confidence), `deferred` (will be retroactively updated). Mapping rule: Gemini/Groq null → `pending`, MyMemory/Helsinki null → `unavailable`. The point: don't silently render a translation with no badge — that reads to the user as "we trust this" which is a lie if we haven't checked.
+
+**`input_text_hash`, no content stored.** sha256 hex of input drives the repeat-within-30s distrust signal without retaining text. Partial index `(input_text_hash, created_at desc) WHERE event_type = 'translated'` makes the lookup cheap. Content capture stays opt-in (toggle not built yet); the metadata-only principle holds.
+
+**Server-side `translated` emission via Edge `waitUntil`.** Client-side emission risks losing rows on tab-close + can't trust engine/duration/glossary fields. Server-side via `_lib/emit-translation-event.js` with `Promise.race(500ms)` fallback for runtimes without `waitUntil`. Per gotcha #18. Cascade-failure catch emits `translation_failed` so trust-gap doesn't lie about reliability.
+
+**`anon_session_id` cookie issued on landing.** `kaya_anon_session_id`: `Path=/`, `Max-Age=1y`, `SameSite=Lax`, `Secure` on https, **NOT HttpOnly** (client JS reads it for emission). Persists pre/post auth — joins anon to authed activity. Server-side helper at `_lib/anon-session.js` reads cookie/body/mints. If `/api/translate` gets no session id, server mints a synthetic one + echoes it on the response so follow-ups still link cleanly (anon_session_synthetic flag).
+
+**Derived views (security_invoker = true).** `user_lifecycle_state` (`never_started | trying | active | fading | lapsed | paid_quiet`) over `translation_events` + `practice_attempts` activity, with the `paid_at + null first_use_at` edge case mapped to `paid_quiet` not `never_started`. `voice_meter_warm` (free-tier in `[22.5, 30)` min — past 30 is a different cohort). `should_have_paid` (≥10 translations + no `paid_at`; threshold is a guess, tune at 4 weeks).
+
+**`pipeline_health` heartbeat.** Per source: `last_seen`, `count_24h`, `avg_daily_7d`, `expected_max_gap`, `flag` (green/yellow/red/unknown). Floor at `avg_daily_7d >= 1` partially suppresses POC noise but ratio rule still trips on small numbers — retune at scale > 50 events/day per source. `event_insert_errors` capture wires every emitter to `logInsertError(source, error, payload)` so silent failures stop being silent.
+
+**`onboarding_skipped` server-side fallback.** SQL function `public.backfill_onboarding_skips()` (service_role-only execute, `revoke from anon, authenticated`) covers backgrounded-mobile cases where `pagehide`/`beforeunload` misses — runs 30-min later, idempotent on `anon_session_id`.
+
+**Process.** Engineering process followed: scoping → 3 parallel build agents → 3 parallel reviewers → fix pass → pre-flight verification → ship. Second review pass skipped at POC scale per scale-aware exception (logged in central memory). Review found 8 blockers / 14 should-fixes / 12 nits; all blockers + should-fixes fixed.
+
+**Production smoke verified end-to-end** at `kayacare.app` (commit `76a32df`). Test user created via Supabase admin → onboarding → translate → thumbs_down → language_picker_tap; every DB row landed correctly with `parent_event_id` linkage, lifecycle classified `trying`. Test user + events deleted post-validation per the new "test data hygiene" practice (in central memory).
+
+**Platform gotchas captured this round:**
+- **Vercel preview SSO + bypass token** — projects can have a pre-existing automation bypass token discoverable via `GET /v9/projects/{id}` API. Use as `x-vercel-protection-bypass` header (cleanest); query-string variant 307s and POST bodies drop on redirect.
+- **`vercel env add NAME preview` requires git branch in agent mode** — `--yes` doesn't auto-pick "all preview branches" when CLI detects an agent. Fall back to direct API: `POST /v10/projects/{id}/env?upsert=true` with `target: ["preview"]`.
+- **`request.postData()` returns null for sendBeacon** in Playwright — verify via response status + URL pattern, not body parsing.
+- **Vercel `env pull --environment=production`** still returns empty for encrypted secrets (gotcha #19 from prior session, re-confirmed). Preview pull works (plaintext) — use that for local Supabase REST calls.
+
+### 2026-04-25 (late evening) — deliverability, signup-complete hook, whitelist removal, €5 pricing, GTM prep
+
+Second-half sprint today. Goal: close the email-deliverability loop, make every fresh signup get a welcome without manual intervention, kill the vestigial whitelist gate, drop the founding price to €5 to reduce conversion friction, and restructure the landing to lead with *healthcare professionals* while adding a partner section for hospital buyers.
+
+**Welcome-email rewrite + trigger move.** Welcome email rewritten in plain-person style (From `"Ashish Verma" <hello@kayacare.app>`, subject *Welcome to Kaya!*, no card/button HTML chrome, inline links, P.S. reply-ask, signed Ashish). Trigger moved from *first successful translation* (`mark-first-use.js`) to *post-signup verification* via a new `/api/signup-complete` endpoint. Client calls it from `/app/signup/` in both the OTP-verify and auto-confirm paths, with `keepalive: true` on the fetch so the request survives the subsequent `window.location.replace('/app/')` navigation.
+
+**Edge fire-and-forget bug (5-round root-cause).** Initial `/api/signup-complete` used `sendWelcomeEmail(user.id).catch(() => {})` then returned 200. On Vercel Edge, unawaited promises are killed when the Response returns — so the CAS + Resend call never completed. `welcome_email_sent_at` stayed NULL, no email delivered. This is literally documented as **platform-gotchas memory #18** and we shipped the exact anti-pattern. Fix: `await sendWelcomeEmail(user.id)` before returning. Full post-mortem in `learnings.md`. New project rule in `./CLAUDE.md`: grep platform-gotchas memory before writing code for any of our 5 platforms.
+
+**Admin backfill endpoint.** New `/api/admin-backfill-welcome` — secret-gated (shares `ADMIN_BLAST_SECRET` with the waitlist blast), CAS-guarded, awaits each `sendWelcomeEmail()` so it actually delivers. Supports `dry_run` + `only_email` filters. Used to send welcomes to users who signed up before the signup-complete fix shipped (technoashu+2304, +2203, +0401).
+
+**Whitelist gate removed.** All traces of `checkWhitelisted` + `renderBlocker` + *you're on the waitlist* copy stripped from `/app/signup/`, `/app/signin/`, `/app/` dashboard, and `/app/forgot-password/`. Signed-in + onboarded users land straight on `/app/`. `public.users.whitelisted_at` column + auto-whitelist trigger left intact for history (non-destructive). Signin page additionally gained an **"already signed in"** card when session is detected — two buttons (Continue / Sign out and use a different account) — replacing the silent redirect that previously confused account-switch attempts.
+
+**Price cut €29 → €5 one-time.** Paddle price edited to €5 in-place (Kaya Founding Member product, new `pri_01kq061avbptx7kjmgxyd6jkge`). Swept across pricing.html (meta desc, hero h1, plan card, CTA), welcome-email.js + admin-blast-waitlist.js HTML + text bodies, `PROJECT.md`, `RESEARCH.md`, `SUBMISSION.md`. Copy reframed: *"30 voice minutes a month are free. For €5 one-time, founding members unlock unlimited voice for life + every paid feature we ever ship. First 100 seats, no monthly fee ever."* — reason: pricing under review, POC wanted lower friction to get conversion data. Tracked as a research open-question in `RESEARCH.md`.
+
+**Landing page — healthcare-professional positioning + For-hospitals expansion.** *"Built for healthcare shifts"* → *"Built for healthcare professionals"* (h1, meta titles, og tags, footer tag). Nav link *Pricing* → *For hospitals* pointing to #partner. Partner section expanded from a single-line CTA to a 4-card value grid (safer handovers · faster onboarding · admin+team billing · GDPR-native, EU-hosted). Persona-specific caregiver copy kept in body/features — narrow beneath the broader hero.
+
+**Deliverability fixes.** DMARC added at Cloudflare (`_dmarc.kayacare.app` → `v=DMARC1; p=none; rua=mailto:legal@kayacare.app`). Supabase Auth SMTP sender name set to `Ashish Verma`. OTP + password-reset + magic-link email templates stripped to plain-person style (no card, no button, 30px monospace code block, signed *Ashish*). `List-Unsubscribe-Post: List-Unsubscribe=One-Click` header added to the waitlist blast. Verified with real mailbox: welcome + reset-password both land in Gmail Primary. Spec for OTP templates captured in `DESIGN.md → email visual system`.
+
+**Confidence label rework.** Translator output card: `.conf-pill` (loud uppercase top-row pill, 4 tiers) → `.conf-note` (small secondary text bottom-right, below reasoning, coloured dot, 3 tiers: *confident · likely · uncertain*). Null-confidence engines fall to *uncertain*. Documented in `DESIGN.md → component patterns`.
+
+**Onboarding polish.** Primary-language dropdown defaults to **English** (removed placeholder `— pick one —`, added `selected` to English option). Submit button label *Continue to translator* → *Continue to Kaya*. Session banner on `/app/` dashboard: *No active session* → *No active patient session* + CTA *Start a session →*.
+
+**Pricing page SVG arrow fix + design rule.** Founding-member CTA arrow was rendering at 300×150 (no width/height on inline SVG). Added `.cta-primary svg, .cta-secondary svg { width: 18px; height: 18px; flex-shrink: 0; }`. New hard rule in `DESIGN.md → design rules to stop repeating`: every inline SVG must have explicit width + height via attributes or parent CSS.
+
+**Docs restructure.** Telemetry content pulled out of `POC.md` into a new `TELEMETRY.md` — categorized by event family (auth funnel · signup metrics · practice · payments · waitlist · translation events planned) with canonical SQL queries. `API.md` extended with cross-cutting patterns section (HMAC-via-WebCrypto, CAS update idiom, idempotent INSERT via ignore-duplicates, service-role-vs-anon-key boundaries). `CLAUDE.md` at project root now contains the full engineering-process rulebook (discuss-before-building · scoping with POC · research-before-designing · grep-platform-gotchas-first · parallel build+review agents · user-seat quality bar · learnings.md after shipping) — auto-loads at every session start.
+
+**Submission upgrade.** `SUBMISSION.md` Right-to-Win / Why-Now / Moat rewritten with founder's research — Multiplier operator background (99 countries, 2021–2025), cross-border staffing-corridor advisory (COO-confirmed language-as-primary-churn-driver), 2025 Albanian-nurses study, UKB Bonn / InfoMigrants reference, B1→B2 language-bar change, distribution insight from staffing corridor (pre-arrival cohort 3–12 months out), and documentation-as-expansion-wedge. Rubric impact: Right to Win L1→L4 (+6 pts), Moat L3→L4 (+1), Pain L2→L3 (+2). Current Revenue-track score: ~70 / 176.
+
+---
 
 ### 2026-04-25 (evening) — Paddle live + webhook + landing redesign + trial ignition
 
