@@ -237,6 +237,72 @@
     transition: color 0.15s;
   }
   .signout-btn:hover { color: var(--ink); }
+
+  /* ============ Founding-member sticky banner ============ */
+  .founding-banner {
+    position: sticky; top: 0; z-index: 50;
+    margin: 0 calc(50% - 50vw) 18px;
+    background: linear-gradient(90deg, var(--coral-soft), var(--sage-wash));
+    border-bottom: 1px solid var(--line);
+    padding: 10px 16px;
+    display: flex; align-items: center; gap: 12px;
+    font-size: 14px; line-height: 1.4;
+  }
+  .founding-banner__msg { flex: 1; color: var(--ink-soft); }
+  .founding-banner__msg strong { color: var(--coral-deep); font-weight: 700; letter-spacing: -0.01em; }
+  .founding-banner__cta {
+    background: var(--coral-deep); color: var(--bg-card); text-decoration: none;
+    padding: 6px 14px; border-radius: 999px; font-weight: 600; font-size: 13px;
+    white-space: nowrap; transition: filter 0.15s;
+  }
+  .founding-banner__cta:hover { filter: brightness(1.08); }
+  .founding-banner__close {
+    background: none; border: none; cursor: pointer; color: var(--ink-mute);
+    font-size: 20px; line-height: 1; padding: 0 4px;
+  }
+  .founding-banner__close:hover { color: var(--ink); }
+  @media (max-width: 540px) {
+    .founding-banner { flex-wrap: wrap; padding: 10px 14px; }
+    .founding-banner__msg { flex-basis: 100%; }
+  }
+
+  /* ============ Past patient sessions list ============ */
+  .past-sessions { margin-top: 28px; }
+  .past-sessions__head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .past-sessions__title {
+    font-size: 13px; font-weight: 600; color: var(--ink-mute);
+    letter-spacing: 0.02em; text-transform: uppercase;
+  }
+  .past-sessions__clear {
+    background: none; border: none; cursor: pointer;
+    color: var(--ink-mute); font-size: 12px; text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .past-sessions__list { list-style: none; padding: 0; margin: 0; }
+  .past-sessions__row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border-radius: 10px;
+    background: var(--bg-card); border: 1px solid var(--line);
+    margin-bottom: 6px;
+    font-size: 13.5px;
+  }
+  .past-sessions__initials {
+    flex: 0 0 auto;
+    background: var(--sage-soft); color: var(--sage-deep);
+    width: 32px; height: 32px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 12.5px; letter-spacing: 0.02em;
+  }
+  .past-sessions__main { flex: 1; min-width: 0; }
+  .past-sessions__meta { color: var(--ink-mute); font-size: 12.5px; }
+  .past-sessions__when { color: var(--ink-mute); font-size: 12.5px; flex-shrink: 0; }
+  .past-sessions__empty {
+    color: var(--ink-mute); font-size: 13px; font-style: italic;
+    padding: 8px 4px;
+  }
 </style>
 </head>
 <body>
@@ -248,6 +314,17 @@
       <span class="pill-tag">Early POC</span>
       <button type="button" class="signout-btn" id="signOutBtn">Sign out</button>
     </div>
+  </div>
+
+  <!-- Founding-member sticky banner. Shown to free-tier users only.
+       Hidden when paid_at is set on public.users, or when dismissed in
+       this browser session. -->
+  <div id="foundingBanner" class="founding-banner" hidden>
+    <div class="founding-banner__msg">
+      <strong>Lock in €5 lifetime</strong> — Founding member, first 100 seats. No monthly fee ever.
+    </div>
+    <a href="/pricing.html" class="founding-banner__cta">Claim my seat →</a>
+    <button type="button" class="founding-banner__close" id="foundingBannerClose" aria-label="Dismiss">×</button>
   </div>
 
   <!-- Main view (hidden until gates pass; replaced wholesale if blocker fires) -->
@@ -291,12 +368,21 @@
       <div class="minutes-meter__bar"><div class="minutes-meter__fill" id="mmFill" style="width:0%"></div></div>
       <a id="mmCta" href="/pricing.html" class="minutes-meter__cta" hidden>Upgrade</a>
     </div>
+
+    <!-- Past patient sessions — last 20 from localStorage. Hidden when empty. -->
+    <div id="pastSessions" class="past-sessions" hidden>
+      <div class="past-sessions__head">
+        <span class="past-sessions__title">Past sessions</span>
+        <button type="button" class="past-sessions__clear" id="pastSessionsClear">Clear history</button>
+      </div>
+      <ul class="past-sessions__list" id="pastSessionsList"></ul>
+    </div>
   </div>
 </div>
 
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountSessionBanner } from '/app/session.js';
+import { mountSessionBanner, getSessionHistory, clearSessionHistory, formatDuration } from '/app/session.js';
 
 const ONBOARDED_CACHE_KEY = 'kaya.onboarded.v1';
 const MAX_FREE_MINUTES = 30;
@@ -366,7 +452,7 @@ if (!redirecting) {
   try {
     const { data } = await supabase
       .from('users')
-      .select('onboarded_at, display_name, voice_minutes_used')
+      .select('onboarded_at, display_name, voice_minutes_used, paid_at')
       .eq('auth_user_id', authSession.user.id)
       .maybeSingle();
     profile = data || null;
@@ -402,7 +488,9 @@ if (!redirecting) {
 
   document.body.classList.add('ready');
 
-  mountSessionBanner(document.getElementById('sessionBanner'));
+  mountSessionBanner(document.getElementById('sessionBanner'), {
+    onEndSession: () => renderPastSessions(),
+  });
 
   // ---------- Practice score badge (non-blocking) ----------
   (async () => {
@@ -428,6 +516,10 @@ if (!redirecting) {
   })();
 
   renderMinutesMeter(Number(profile?.voice_minutes_used || 0));
+
+  renderFoundingBanner({ paid: !!profile?.paid_at });
+
+  renderPastSessions();
 }
 
 // ============================================================
@@ -450,6 +542,77 @@ function renderMinutesMeter(used) {
 
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+
+// Founding-member banner. Shown to free-tier users; hidden if paid or
+// dismissed (sessionStorage so the nudge returns on next visit).
+function renderFoundingBanner({ paid }) {
+  const banner    = document.getElementById('foundingBanner');
+  const closeBtn  = document.getElementById('foundingBannerClose');
+  if (!banner) return;
+  let dismissed = false;
+  try { dismissed = !!sessionStorage.getItem('kaya.foundingBanner.dismissed'); } catch {}
+  if (paid || dismissed) {
+    banner.hidden = true;
+    return;
+  }
+  banner.hidden = false;
+  closeBtn?.addEventListener('click', () => {
+    try { sessionStorage.setItem('kaya.foundingBanner.dismissed', '1'); } catch {}
+    banner.hidden = true;
+  }, { once: true });
+}
+
+// Past patient sessions — render last 20 from localStorage history.
+// Hidden when empty so a fresh user doesn't see an awkward dead block.
+function renderPastSessions() {
+  const wrap = document.getElementById('pastSessions');
+  const list = document.getElementById('pastSessionsList');
+  const clr  = document.getElementById('pastSessionsClear');
+  if (!wrap || !list) return;
+
+  const items = getSessionHistory();
+  if (!items.length) {
+    wrap.hidden = true;
+    return;
+  }
+  wrap.hidden = false;
+
+  list.innerHTML = items.map(s => {
+    const initials = (s.patientInitials || '').toUpperCase().slice(0, 3) || '·';
+    const dur = formatDuration(s.durationMs || 0);
+    const count = s.translationCount || 0;
+    const lang  = (s.patientLang || '').toUpperCase();
+    const when  = relativeWhen(s.endedAt || s.startedAt || Date.now());
+    return `
+      <li class="past-sessions__row">
+        <span class="past-sessions__initials">${escapeHtml(initials)}</span>
+        <div class="past-sessions__main">
+          <div>${escapeHtml(s.patientInitials || 'session')}${lang ? ` · ${escapeHtml(lang)} speaker` : ''}</div>
+          <div class="past-sessions__meta">${dur} · ${count} ${count === 1 ? 'translation' : 'translations'}</div>
+        </div>
+        <span class="past-sessions__when">${escapeHtml(when)}</span>
+      </li>`;
+  }).join('');
+
+  clr?.addEventListener('click', () => {
+    if (!confirm('Clear past patient session history? This cannot be undone.')) return;
+    clearSessionHistory();
+    renderPastSessions();
+  }, { once: true });
+}
+
+function relativeWhen(ts) {
+  const diffMs = Date.now() - ts;
+  if (diffMs < 60_000)        return 'just now';
+  const m = Math.floor(diffMs / 60_000);
+  if (m < 60)                 return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24)                 return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  if (d < 7)                  return `${d}d ago`;
+  const date = new Date(ts);
+  return `${String(date.getDate()).padStart(2,'0')} ${date.toLocaleString('en-US', { month: 'short' })}`;
 }
 </script>
 

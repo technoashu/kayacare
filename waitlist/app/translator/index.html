@@ -1450,6 +1450,32 @@ sourceEl.addEventListener('keydown', e => {
     translate();
   }
 });
+
+// ============================================================
+// Auto-demo on first visit. Shows a worked example of what Kaya
+// does — Frau Schmidt hat Atemnot. → translation card with engine
+// label, confidence dot, medical pill, hear-it button — before
+// the user has touched the mic. Pure local: no API call, no
+// telemetry emit, no DB row. Fires once per browser; flag in
+// localStorage so re-visits go straight to the empty state.
+// ============================================================
+try {
+  const DEMO_KEY = 'kaya.translator.demoSeen.v1';
+  if (!localStorage.getItem(DEMO_KEY)) {
+    sourceEl.value = 'Frau Schmidt hat Atemnot.';
+    historyItems.unshift({
+      id:            'h_demo_' + Date.now().toString(36),
+      translation:   'Mrs. Schmidt has shortness of breath.',
+      confidence:    5,
+      reasoning:     "Atemnot is the German for shortness of breath — a top-five handover phrase in eldercare. Try your own German below ↓",
+      medical_terms: ['Atemnot → shortness of breath'],
+      event_id:      null,
+      thumbsState:   null,
+    });
+    renderOutput();
+    localStorage.setItem(DEMO_KEY, new Date().toISOString());
+  }
+} catch { /* best-effort — demo failure shouldn't break the page */ }
 </script>
 
 </body>

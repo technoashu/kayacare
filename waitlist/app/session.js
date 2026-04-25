@@ -10,10 +10,14 @@
 // persist the audio, but the *act of asking* is what distinguishes a
 // clinical tool from a toy translator.
 //
-// Storage key: kaya.session (current), kaya.sessions.history (cleared on
-// end, not retained across sessions in this MVP).
+// Storage key: kaya.session (current), kaya.sessions.history (last 20
+// ended sessions for the dashboard "past sessions" list — localStorage
+// only, never sent to a server, GDPR stays clean because data lives on
+// the caregiver's own device).
 
-const SESSION_KEY = 'kaya.session';
+const SESSION_KEY  = 'kaya.session';
+const HISTORY_KEY  = 'kaya.sessions.history';
+const HISTORY_CAP  = 20;
 
 export function getSession() {
   try {
@@ -52,12 +56,53 @@ export function startSession({
 export function endSession() {
   const s = getSession();
   if (!s) return null;
-  localStorage.removeItem(SESSION_KEY);
-  return {
+  const summary = {
     ...s,
     endedAt: Date.now(),
     durationMs: Date.now() - s.startedAt,
   };
+  localStorage.removeItem(SESSION_KEY);
+  archiveToHistory(summary);
+  return summary;
+}
+
+// Push a closed session to the rolling history (newest first, capped at
+// HISTORY_CAP). Best-effort — silent on storage errors so a quota issue
+// can't break endSession. Strips the free-text careContext on archive
+// since past notes are not surfaced in the UI today and shouldn't sit
+// around indefinitely.
+function archiveToHistory(summary) {
+  try {
+    const existing = getSessionHistory();
+    const lean = {
+      id:               summary.id,
+      patientInitials:  summary.patientInitials,
+      patientLang:      summary.patientLang,
+      patientGender:    summary.patientGender,
+      consentType:      summary.consentType,
+      startedAt:        summary.startedAt,
+      endedAt:          summary.endedAt,
+      durationMs:       summary.durationMs,
+      translationCount: summary.translationCount || 0,
+    };
+    const next = [lean, ...existing].slice(0, HISTORY_CAP);
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+  } catch { /* best-effort — never break end-session */ }
+}
+
+export function getSessionHistory() {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function clearSessionHistory() {
+  try { localStorage.removeItem(HISTORY_KEY); } catch { /* ignore */ }
 }
 
 // Increment translation count on the current session. No-op if no session.
@@ -92,10 +137,10 @@ export function mountSessionBanner(hostEl, { onEndSession } = {}) {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           </div>
           <div class="session-banner__main">
-            <div class="session-banner__label">No active session</div>
+            <div class="session-banner__label">No active patient session</div>
             <div class="session-banner__sub">Start a patient session to record verbal consent on your device.</div>
           </div>
-          <a href="/app/consent/" class="session-banner__cta">Start →</a>
+          <a href="/app/consent/" class="session-banner__cta">Start a session →</a>
         </div>`;
       if (tickHandle) { clearInterval(tickHandle); tickHandle = null; }
       return;
