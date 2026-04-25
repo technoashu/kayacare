@@ -23,3 +23,6 @@ handbook.backup-*
 *.swo
 .idea/
 .vscode/
+
+# Local-only competitor research working files (audio/frames/models — too big for git)
+competitor_research/
