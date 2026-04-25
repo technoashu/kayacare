@@ -68,6 +68,26 @@ Non-negotiable for anything bigger than a one-line fix:
 
 **Fix root causes, not symptoms.** Reproduce the exact failing scenario end-to-end before pushing a fix.
 
+## UX hygiene (signed-in surfaces)
+
+These rules are codified after we kept finding the same class of basic UX bugs (footer exit-links pointing at marketing, stale copy referring to removed fields, alarming `alert()` popups for normal events, sticky CTAs on first-impression surfaces). They apply to any user-facing page.
+
+**1. No exit-links in `/app/*` footers.** Logged-in users should not have a footer link that takes them OUT of the dashboard back to the marketing site. The dashboard is a self-contained shell; sub-pages return to it via the topbar/mode-nav, not via a footer escape.
+
+**2. Header back-link consistency.** Every signed-in sub-page (translator, practice, consent, onboarding) has the back-to-dashboard affordance in the **same place** — the `mode-nav` block right under the topbar (`<nav class="mode-nav"><a href="/app/" class="back-link">← Dashboard</a></nav>`). Not the footer. Not "sometimes header, sometimes footer." One placement, codified.
+
+**3. Stale-copy audit when a feature changes.** When a field is added/removed or a flow changes, grep the codebase for prior copy referencing the old version. "What we store…", info hints, footer notes, "if you entered one" — all decay silently. Update or remove in the same change.
+
+**4. No `alert()` / `confirm()` for normal events.** Modal alerts are for **blocking errors only** (catastrophic failure, data-loss-warning). For normal transitions (session ended, item saved, copy succeeded), use inline state changes — banner re-render, button state flip, subtle toast. `alert(\`Session ended. ${count} translations recorded on this device.\`)` is the exact anti-pattern: alarming language about routine local state.
+
+**5. User-vs-judge filter on every user-facing change.** Before shipping copy or visual changes, ask: *"who does this serve — the user, or am I gaming a metric (rubric, conversion, signup count)?"* If it serves judge/metric at user's expense, push back **before** shipping, even when the move is on a stated GTM list. Long-term product trust compounds; short-term metric wins don't. Decoration for rubric scoring violates the long-term-product principle.
+
+**6. Pre-flight self-walkthrough for any UI ship.** Before any `/app/*` page goes live, walk it as a fresh user in browser. Check: stale text, broken links, alarming language, layout drift from sibling pages, design-system adherence. `curl HTTP 200` is not verification — eyes on the page is.
+
+**7. The product should feel confident on its domain.** Anywhere a new user lands (signup, signin, onboarding, dashboard), there should be a small surface that signals **this product knows medical German + eldercare** — not just "create an account." Domain confidence is the differentiator vs. Google Translate; communicate it where the user first chooses to commit.
+
+**8. Acknowledge user feedback explicitly.** When a user submits feedback (thumbs-down + correction, contact form, etc.), the ack should make it clear *the input is heard and used* — not just "Thanks." Wording: *"Thanks — we use this to improve every translation"* beats *"Thanks"* by an order of magnitude on perceived care.
+
 ## after shipping
 
 `learnings.md` at repo root. **Process failures first** — what did we do first vs. what should we have done first. Not a changelog. Cross-project learnings go in central memory.
